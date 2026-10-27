@@ -1,0 +1,85 @@
+# EVIL PET MIDI implementation — verified facts
+
+Sources, in order of authority for *behaviour*:
+
+1. **Firmware 1.63 code** (`evilpet1p63.fw`, MD5 `0c25e9e93fd969133b165ed4846815d5`), read by
+   disassembly. Nothing was modified or flashed. Addresses are virtual addresses (`VA = 0xC0000000 + file offset − 0x200`).
+2. **Official manual**: the MIDI IMPLEMENTATION CHART on pp. 28–30 of `Evil_manual.pdf`.
+3. **Release notes** in `Evil_update.zip` (v1.08 … v1.63).
+4. midi.guide (a transcription of the manual chart; it has a typo for SQUARE, 56–63).
+
+`ParameterRegistry.swift` encodes all of this. The tests in `ParameterRegistryTests` pin it down.
+
+## CC map (fw 1.63, table at 0xC00AEBF8, 41 entries)
+
+Handled: 1, 7, 11, 39–47, 49, 50, 58, 59, 69–73, 75–87, 91–97. Any other CC is ignored.
+
+| CC | Parameter | Panel | Notes |
+|---|---|---|---|
+| 1 | Expression | — | Expression morph. The device sends CC1 when its pedal moves. |
+| 7 | Volume | MIX /volume* | 100 = 100 %. Global since fw v1.29. |
+| 11 | Grains volume | — | MIDI only. |
+| 39 / 41 | Saturator / Diffuse | SATURATOR /diffuse* | |
+| 40 / 7 | Mix / Volume | MIX /volume* | |
+| 49 / 42 | Position / Spread | POSITION /spread* | |
+| 50 / 43 | Size / Cloud | SIZE /cloud* | |
+| 44 / 45 | Pitch / Detune | PITCH /detune* | |
+| 46 / 47 | Grains / Shape | GRAINS /shape* | |
+| 73 / 79 | Attack / Sustain | ATTACK /sustain* | |
+| 72 / 75 | Release / Decay | RELEASE /decay* | |
+| 70 / 71 | Filter / Resonance | FILTER /reso* | |
+| 91 / 94 | Reverb / Shimmer | REVERB /shimmer* | |
+| 93 / 92 | Tail / Tone | TAIL /tone* | |
+| 76–78 / 81–83 | LFO 1–3 speed / type | LFO SPEED /type* | The knob addresses the selected LFO. |
+| 64 | Sustain pedal | — | Handled by the voice engine, not the CC map. |
+| 69 | Record enable | RECORD | > 63 = on. |
+| 74 | MPE timbre | — | Voice engine only; **not** in the CC map. |
+| 80 | Filter type | menu | enum, see below |
+| 84 | Saturator type | menu | enum, see below |
+| 85 | Overtone volume | menu | 0…127 → 0…100 % |
+| 86 | Overtone type | menu | enum, see below |
+| 87 | Buffer overdub | menu | fw v1.56+. 0…127 → 0…100 %. |
+| 95 | Reverb type | menu | enum, see below |
+| 96 | Envelope → filter | menu | fw stores −100 + 200·v/127 (bipolar). The manual says 0…100 %. |
+| 58 | PLAY | PLAY | Not in the manual. > 63 = on. Opt-in in the app. |
+| 59 | BYPASS | BYPASS | Not in the manual. > 63 sets the bypass flag, polarity untested. Opt-in. |
+| 97 | Radio frequency | menu | 76 + 32·v/127 MHz. Not in the manual. Opt-in. |
+| 120 / 123 | All Sound Off / All Notes Off | — | Shuts off voices. |
+
+## Discrete CC bands (fw compare ladders) and the values the device transmits
+
+| CC | Option: range (TX value) | Differs from manual |
+|---|---|---|
+| 80 filter | Multimode 0–25 (10) · LP 26–51 (38) · HP 52–77 (64) · BP 78–103 (90) · Comb 104–127 (114) | BP/Comb split at 103/104, not 102/103 |
+| 81–83 LFO | Sine 0–8 (4) · Tri 9–37 (28) · Saw 38–55 (46) · Square 56–73 (64) · Step 74–91 (82) · Fluct 92–109 (100) · Env 110–127 (118) | Manual leaves 9–18 undocumented |
+| 84 saturator | Chorus 0–21 (10) · Feedback 22–43 (32) · Dist 44–64 (54) · Reducer 65–85 (75) · Crusher 86–106 (96) · Flanger 107–117 (112) · **Binaural 118–127 (123)** | Manual has no Binaural; it lists Flanger as 107–127 |
+| 86 overtone | None 0–25 (12) · Sine 26–51 (38) · Tri 52–77 (64) · Saw 78–103 (90) · Square 104–127 (112) | Saw/Square split at 103/104 |
+| 95 reverb | Plate L 0–31 (16) · Reverse 32–63 (48) · Room 64–95 (80) · Plate S 96–127 (112) | matches |
+
+The firmware's internal LFO enum labels are ordered differently from the CC bands. The app
+uses the manual's band names. Which LFO band really produces which waveform should be
+confirmed by ear.
+
+## What the device sends
+
+- When SEND CC is on, moving a knob sends its CC. This covers **both layers**:
+  - primary: 72, 73, 50, 49, 91, 70, 44, 46, 76 (77/78), 93, 40, 39;
+  - SHIFT: 75, 79, 43, 42, 94, 71, 45, 47, 81 (82/83), 92, 7, 41.
+  - Values are floor(v·128) clamped to 0–127. LFO types use the TX table above.
+- Change listeners also send 1, 58, 59, 69, 85, 86, 87, 96 and 97.
+- **Not sent:** menu changes to filter, saturator or reverb type (80/84/95).
+- **No state dump** on preset load, and **no SysEx** handling at all. Incoming SysEx is only forwarded by THRU.
+- A CC the device receives is not re-sent as a CC, but MIDI THRU (ON by default) mirrors every incoming byte. The app's echo suppressor exists because of that.
+- On channel ANY (0), the device transmits on channel 1.
+
+## Program Change
+
+fw v1.56+ loads the preset at that **file index** in the folder of the last loaded preset.
+A Program Change that arrives during a load is queued.
+
+## Override behaviour (manual p. 30)
+
+A received CC replaces the knob value at once. LFO modulation and the expression morph
+still add on top. When CCs stop and the knob is moved, the knob takes over again. The app
+therefore tracks each value's origin as *unknown*, *sent by app* or *from device knob*. It
+never claims to know the device's full state.
