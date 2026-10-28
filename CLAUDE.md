@@ -18,4 +18,6 @@ structure, and docs/MIDI_IMPLEMENTATION.md for the verified MIDI facts (manual +
 - The device sends no state dump and handles no SysEx. Never imply that the app knows the full device state.
 - SwiftPM and SwiftUI macros are broken on this CLT-only Mac. Build with swiftc via `build.sh` (SDK 26.5). Inside `#expect`, never call mutating methods: assign to a local first.
 - Hardware here: the EVIL PET is connected through a **DOREMiDi** USB-MIDI cable (USB 0x1a86:0x752d), not through the UCX II. It runs on channel 1 and works in both directions (verified 2026-10-28). The CoreMIDI entry "USB MIDI Device" is stale.
-- If CoreMIDI accepts sends but no THRU echo returns, check the DIN plug direction first. The cable's OUT LED lights no matter where the plug is connected.
+- Triage for "the PET doesn't respond":
+  1. CoreMIDI accepts the sends but no THRU echo returns: check the DIN plug direction. The cable's OUT LED lights no matter where the plug is connected.
+  2. The echo returns but nothing changes: the PET's MENU › MIDI › RECEIVE CC is OFF. It is global and persists, and THRU still echoes when it's off. Also check MIDI MODE = MIDI.
