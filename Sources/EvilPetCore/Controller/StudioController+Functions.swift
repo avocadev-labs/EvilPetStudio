@@ -79,6 +79,20 @@ extension StudioController {
         .filter { if case .toggle = $0.kind { return false }; if case .discrete = $0.kind { return false }; return true }
         .map(\.id)
 
+    /// Modulation destinations printed on one panel layer, in panel order: the primary legends,
+    /// or the secondary "/…*" legends that SHIFT selects. Excludes the LFO knob itself.
+    public static func modulationDestinations(shiftLayer: Bool) -> [ParameterID] {
+        PanelLayout.allKnobs
+            .map { $0.parameter(shift: shiftLayer, lfo: .lfo1) }
+            .filter { modulationDestinations.contains($0) }
+    }
+
+    /// The first unused destination, preferring the layer SHIFT currently selects.
+    public static func nextModulationDestination(used: Set<ParameterID>, shiftLayer: Bool) -> ParameterID {
+        let preferred = modulationDestinations(shiftLayer: shiftLayer) + modulationDestinations
+        return preferred.first { !used.contains($0) } ?? preferred.first ?? .position
+    }
+
     // MARK: - RANDOM / INIT
 
     public func randomizeParameters() {

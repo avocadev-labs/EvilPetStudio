@@ -57,30 +57,34 @@ struct ScrollAdjustable: ViewModifier {
     let value: UInt8
     let onChange: (UInt8) -> Void
 
-    @State private var id = UUID()
-    @State private var hovering = false
+    /// The live value and setter, refreshed on every render. The hub calls through this box, so a
+    /// knob whose parameter changes under the pointer (SHIFT toggled, LFO cycled) is always
+    /// adjusted on its current layer, even when both layers hold the same value.
+    @MainActor final class Target {
+        var value: UInt8 = 0
+        var onChange: (UInt8) -> Void = { _ in }
 
-    func body(content: Content) -> some View {
-        content
-            .onHover { inside in
-                hovering = inside
-                register(inside)
-            }
-            .onChange(of: value) { _, _ in
-                if hovering { register(true) }  // re-capture the fresh value for relative steps
-            }
-            .onDisappear { KnobScrollHub.shared.leave(id) }
+        func step(_ steps: Int) {
+            value = ValueCodec.clamp(Int(value) + steps)
+            onChange(value)
+        }
     }
 
-    private func register(_ active: Bool) {
-        if active {
-            let current = value
-            KnobScrollHub.shared.enter(id) { steps in
-                onChange(ValueCodec.clamp(Int(current) + steps))
+    @State private var id = UUID()
+    @State private var target = Target()
+
+    func body(content: Content) -> some View {
+        target.value = value
+        target.onChange = onChange
+        return content
+            .onHover { inside in
+                if inside {
+                    KnobScrollHub.shared.enter(id) { [target] steps in target.step(steps) }
+                } else {
+                    KnobScrollHub.shared.leave(id)
+                }
             }
-        } else {
-            KnobScrollHub.shared.leave(id)
-        }
+            .onDisappear { KnobScrollHub.shared.leave(id) }
     }
 }
 

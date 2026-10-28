@@ -28,6 +28,7 @@ public final class StudioController: ObservableObject {
     @Published public internal(set) var sources: [MIDIEndpointInfo] = []
     @Published public internal(set) var destinations: [MIDIEndpointInfo] = []
     @Published public internal(set) var transportError: String?
+    /// True while the app holds note 60 (sent with PLAY). Not the play state: see `keyState(.play)`.
     @Published public internal(set) var playHeld = false
     @Published public var playLatch = false
 
@@ -84,7 +85,8 @@ public final class StudioController: ObservableObject {
     var clockIntervals: [Double] = []
     // Last value actually sent per modulated parameter, to avoid redundant MIDI traffic.
     var lastModSent: [ParameterID: UInt8] = [:]
-    @Published public internal(set) var bypassActive = false
+    /// Requested vs device-reported state of the level-CC keys (PLAY, RECORD, BYPASS).
+    @Published public internal(set) var keyStates = KeyStateTracker()
     /// Program number the encoder points at (0…127). Sent only on encoder click.
     @Published public internal(set) var programIndex = 0
     @Published public internal(set) var lastSentProgram: Int?
@@ -186,12 +188,19 @@ public final class StudioController: ObservableObject {
         store.save(favorites, key: PreferenceStore.favoritesKey)
     }
 
+    /// Forgets what the app knew about the device, e.g. after the port or channel changed.
+    func invalidateDeviceState() {
+        state.invalidateOrigins()
+        keyStates.reset()
+    }
+
     /// Sets a parameter from the UI and transmits it (throttled).
     public func setValue(_ id: ParameterID, _ value: UInt8) {
         guard isSendable(id) else { return }
         let clamped = min(value, 127)
         guard clamped != state.value(id) || state.origin(id) != .app else { return }
         state.applyLocal(id, clamped)
+        if PanelKey.key(for: id) != nil { keyStates.request(id, ValueCodec.isOn(clamped)) }
         lastTouched = (id, .app)
         engine.sendCC(channel: settings.wireChannel, controller: ParameterRegistry.definition(id).cc, value: clamped)
         scheduleStateSave()
@@ -257,6 +266,8 @@ public final class StudioController: ObservableObject {
                 switch InboundRouter.route(message, channel: settings.wireChannel, anyChannel: settings.receiveAnyChannel) {
                 case .parameter(let id, let value):
                     state.applyRemote(id, value)
+                    // Echoes never reach here (EchoSuppressor), so this is a genuine device report.
+                    if PanelKey.key(for: id) != nil { keyStates.report(id, ValueCodec.isOn(value)) }
                     lastTouched = (id, .hardware)
                     log(.incoming, message.summary)
                 case .wrongChannel:
@@ -335,7 +346,7 @@ public final class StudioController: ObservableObject {
             engine.configure(throttleInterval: settings.throttleMilliseconds / 1000, echoWindow: settings.echoWindowMilliseconds / 1000)
         }
         if old.useVirtualDevice != settings.useVirtualDevice { startTransport() }
-        if old.channel != settings.channel { state.invalidateOrigins() }
+        if old.channel != settings.channel { invalidateDeviceState() }
         if old.sendMidiClock != settings.sendMidiClock || old.clockBPM != settings.clockBPM
             || old.useVirtualDevice != settings.useVirtualDevice {
             updateClock()

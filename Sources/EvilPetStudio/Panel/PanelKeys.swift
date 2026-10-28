@@ -7,6 +7,8 @@ struct Keycap: View {
     var cap: Color = Theme.keycap
     var ledColor: Color = Theme.ledWhite
     var lit = false
+    /// LED brightness when lit: 1 for a confirmed state, lower for a requested-only state.
+    var ledLevel: Double = 1
     var enabled = true
     var help: String
     /// Called with true on press and false on release.
@@ -20,8 +22,8 @@ struct Keycap: View {
                 .fill(LinearGradient(colors: [cap.opacity(0.95), cap.opacity(0.72)], startPoint: .top, endPoint: .bottom))
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.35), lineWidth: 1))
                 .overlay(alignment: .top) {
-                    Capsule().fill(lit ? ledColor : Color.black.opacity(0.35))
-                        .shadow(color: lit ? ledColor : .clear, radius: 6)
+                    Capsule().fill(lit ? ledColor.opacity(ledLevel) : Color.black.opacity(0.35))
+                        .shadow(color: lit ? ledColor.opacity(ledLevel) : .clear, radius: 6 * ledLevel)
                         .frame(width: 26, height: 6).padding(.top, 12)
                 }
                 .shadow(color: .black.opacity(pressed ? 0.1 : 0.4), radius: pressed ? 1 : 4, y: pressed ? 1 : 3)

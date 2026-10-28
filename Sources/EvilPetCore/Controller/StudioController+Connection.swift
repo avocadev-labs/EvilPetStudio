@@ -39,7 +39,7 @@ extension StudioController {
                 transportError = "CoreMIDI unavailable: \(error)"
             }
         }
-        state.invalidateOrigins()
+        invalidateDeviceState()
         refreshEndpoints()
         log(.ignored, "Transport: \(settings.useVirtualDevice ? virtualDevice.name : "CoreMIDI")")
     }
@@ -105,7 +105,7 @@ extension StudioController {
             try activeTransport?.selectOutput(endpoint.uniqueID)
             if persist, !settings.useVirtualDevice { (settings.outputID, settings.outputName) = (endpoint.uniqueID, endpoint.name) }
             log(.ignored, "Output selected: \(endpoint.name)")
-            state.invalidateOrigins()
+            invalidateDeviceState()
             transportError = nil
         } catch {
             transportError = "Could not open \(endpoint.name): \(error)"

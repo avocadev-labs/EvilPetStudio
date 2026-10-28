@@ -4,6 +4,21 @@ import SwiftUI
 /// Compact software-LFO modulation panel: three independent LFOs, each with a short list of
 /// destination + bipolar-depth assignments. Editor-only; the device's own LFOs have no MIDI assign.
 struct SoftwareModMatrixView: View {
+    /// Destinations not printed on either panel layer.
+    private var otherDestinations: [ParameterID] {
+        let onPanel = Set(StudioController.modulationDestinations(shiftLayer: false)
+            + StudioController.modulationDestinations(shiftLayer: true))
+        return StudioController.modulationDestinations.filter { !onPanel.contains($0) }
+    }
+
+    @ViewBuilder private func destinationSection(_ title: String, _ ids: [ParameterID]) -> some View {
+        if !ids.isEmpty {
+            Section(title) {
+                ForEach(ids, id: \.self) { id in Text(ParameterRegistry.definition(id).name).tag(id) }
+            }
+        }
+    }
+
     @EnvironmentObject private var controller: StudioController
 
     private var index: Int { min(controller.selectedSoftwareLFO, 2) }
@@ -55,9 +70,9 @@ struct SoftwareModMatrixView: View {
             let assignment = lfo.assignments[ai]
             HStack(spacing: 6) {
                 Picker("", selection: assignment.destination) {
-                    ForEach(StudioController.modulationDestinations, id: \.self) { id in
-                        Text(ParameterRegistry.definition(id).name).tag(id)
-                    }
+                    destinationSection("Panel", StudioController.modulationDestinations(shiftLayer: false))
+                    destinationSection("SHIFT layer /…*", StudioController.modulationDestinations(shiftLayer: true))
+                    destinationSection("Other", otherDestinations)
                 }
                 .labelsHidden().frame(width: 118)
                 Slider(value: assignment.depthPercent, in: -100...100)
@@ -71,11 +86,13 @@ struct SoftwareModMatrixView: View {
         }
         Button {
             let used = Set(controller.softwareLFOs[index].assignments.map(\.destination))
-            let next = StudioController.modulationDestinations.first { !used.contains($0) }
-                ?? StudioController.modulationDestinations.first ?? .position
+            let next = StudioController.nextModulationDestination(used: used, shiftLayer: controller.shiftActive)
             controller.softwareLFOs[index].assignments.append(ModAssignment(destination: next))
-        } label: { Label("Add destination", systemImage: "plus") }
+        } label: {
+            Label(controller.shiftActive ? "Add SHIFT-layer destination" : "Add destination", systemImage: "plus")
+        }
             .controlSize(.small)
+            .help("Adds the next free destination on the active layer. Hold Shift or latch SHIFT for the /…* layer.")
     }
 
     private var clockStatus: String {

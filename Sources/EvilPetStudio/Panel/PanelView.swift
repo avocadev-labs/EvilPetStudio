@@ -38,25 +38,46 @@ struct PanelView: View {
         }
     }
 
-    private var recordHelp: String {
-        switch controller.recordState {
-        case .unknown: return "CC69 Record Enable. State unknown until the hardware reports or you toggle it."
-        case .on: return "CC69 Record Enable — ON. Click to turn off."
-        case .off: return "CC69 Record Enable — OFF. Click to turn on."
+    /// Keycap for a level-CC key (RECORD, BYPASS, PLAY). The LED is bright only when the device
+    /// itself reported the state, dim when the app merely sent it, dark with "?" when unknown.
+    private func levelKey(_ key: PanelKey, title: String, cc: Int, cap: Color = Theme.keycap, led: Color,
+                          help: String, onPress: @escaping (Bool) -> Void) -> some View {
+        let reading = controller.keyState(key)
+        return Keycap(title: title, subtitle: " CC\(cc)\(Self.confidenceMark(reading))", cap: cap, ledColor: led,
+                      lit: reading.isOn == true, ledLevel: reading.confidence == .confirmed ? 1 : 0.45,
+                      help: "\(help)\n\(Self.stateHelp(reading))", onPress: onPress)
+    }
+
+    private static func confidenceMark(_ reading: KeyStateReading) -> String {
+        switch reading.confidence {
+        case .confirmed: return " ✓"
+        case .inferred: return " sent"
+        case .unknown: return " ?"
+        }
+    }
+
+    private static func stateHelp(_ reading: KeyStateReading) -> String {
+        let word: (Bool?) -> String = { $0.map { $0 ? "ON" : "OFF" } ?? "—" }
+        switch reading.confidence {
+        case .unknown:
+            return "State UNKNOWN: nothing sent or reported yet. A click sends ON."
+        case .inferred:
+            return "Sent \(word(reading.requested)), not confirmed (the EVIL PET does not acknowledge). "
+                + "Last device report: \(word(reading.reported))."
+        case .confirmed:
+            return "Confirmed \(word(reading.reported)) by the device (hardware press or preset load)."
         }
     }
 
     private var controlsArea: some View {
         HStack(alignment: .top, spacing: 18) {
             VStack(spacing: 16) {
-                Keycap(title: "RECORD", subtitle: controller.recordState == .unknown ? " ?" : nil,
-                       cap: Theme.recordCap, ledColor: Theme.ledRed, lit: controller.recordState == .on,
-                       help: recordHelp) { pressed in
+                levelKey(.record, title: "RECORD", cc: 69, cap: Theme.recordCap, led: Theme.ledRed,
+                         help: "CC69 Record Enable (> 63 = on).") { pressed in
                     if pressed { controller.toggleRecord() }
                 }
-                Keycap(title: "BYPASS", subtitle: " CC59", lit: controller.bypassActive,
-                       enabled: controller.bypassAvailable,
-                       help: "Toggles CC59 Bypass. In the fw 1.63 CC map; not in the manual. Polarity >63 = on.") { pressed in
+                levelKey(.bypass, title: "BYPASS", cc: 59, led: Theme.ledWhite,
+                         help: "CC59 Bypass. In the fw 1.63 CC map; not in the manual. > 63 = on.") { pressed in
                     if pressed { controller.toggleBypass() }
                 }
             }
@@ -75,11 +96,12 @@ struct PanelView: View {
             Spacer(minLength: 0)
             VStack(spacing: 16) {
                 Keycap(title: "SHIFT", subtitle: "/*", ledColor: Theme.ledRed, lit: controller.shiftActive,
-                       help: "The single source of truth for the secondary /…* layer. Click to toggle; the keyboard Shift key no longer controls it.") { pressed in
+                       help: "Editor-only secondary /…* layer: click to latch, or hold the keyboard Shift key. "
+                           + "There is no MIDI command for SHIFT, so the device's SHIFT LED does not follow.") { pressed in
                     if pressed { controller.shiftLatched.toggle() }
                 }
-                Keycap(title: "PLAY", subtitle: " CC58", lit: controller.playHeld,
-                       help: "Toggles PLAY via CC58 (fw-verified). Note 60 does not drive the transport on the hardware. Latch: \(controller.playLatch ? "on" : "off") — set in Setup.") { pressed in
+                levelKey(.play, title: "PLAY", cc: 58, led: Theme.ledWhite,
+                         help: "PLAY via CC58 (fw-verified) plus note 60. Latch: \(controller.playLatch ? "on" : "off") — set in Setup.") { pressed in
                     controller.play(pressed: pressed)
                 }
             }

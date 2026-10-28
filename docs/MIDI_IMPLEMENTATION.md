@@ -83,3 +83,23 @@ A received CC replaces the knob value at once. LFO modulation and the expression
 still add on top. When CCs stop and the knob is moved, the knob takes over again. The app
 therefore tracks each value's origin as *unknown*, *sent by app* or *from device knob*. It
 never claims to know the device's full state.
+
+## Panel key state (audited 2026-10-28)
+
+| Key | Behaviour | MIDI | Device feedback |
+|---|---|---|---|
+| PLAY | level CC, > 63 = on | CC58 (+ Continue / note 60 / Stop) | Transmitted on preset load; physical press unverified |
+| RECORD | level CC, > 63 = on | CC69 | Transmitted on preset load (127 / 0, no inversion) |
+| BYPASS | level CC, > 63 = on | CC59 | None observed |
+| SHIFT | editor latch OR keyboard Shift held | none | Device SHIFT LED not driven |
+| CLEAR/UP · INIT | command | none (app sends default CCs) | — |
+| RANDOM · R.MOD | command | none (app sends random CCs) | — |
+| LFO ASSIGN · EXPR | opens the software LFO panel | none | — |
+| LFO SELECT | cycles the app's LFO target (CC76–78 / 81–83) | none | — |
+
+**The device does not acknowledge remote changes.** Verified on hardware: sending CC59 = 127, 0,
+0, 127, 127, 0 returned exactly one CC59 per send (the THRU echo) and nothing else. So the app
+shows a sent state as *inferred* (dim LED, "sent"). Only a value the device transmits itself
+counts as *confirmed* (bright LED, "✓"). Until either happens the key reads *unknown* ("?").
+A click always sends the absolute opposite of the best-known state (`KeyStateTracker`). Software
+LFOs never target these keys (toggles are excluded from modulation destinations).
