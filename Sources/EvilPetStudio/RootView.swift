@@ -63,6 +63,12 @@ struct ShiftKeyMonitor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
+        // A click on an inactive window would otherwise only activate it and be swallowed,
+        // so the first press on SHIFT/LFO SELECT/a knob appeared to do nothing.
+        context.coordinator.clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            if let window = event.window, !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
+            return event
+        }
         context.coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
             let held = event.modifierFlags.contains(.shift)
             if held != context.coordinator.held {
@@ -80,10 +86,12 @@ struct ShiftKeyMonitor: NSViewRepresentable {
 
     static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
         if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
+        if let clickMonitor = coordinator.clickMonitor { NSEvent.removeMonitor(clickMonitor) }
     }
 
     final class Coordinator {
         var monitor: Any?
+        var clickMonitor: Any?
         var held = false
     }
 }

@@ -42,6 +42,26 @@ struct ControllerSendTests {
         ])
     }
 
+    @Test func shiftLayerAndLFOSelectionSendTheirOwnCCs() {
+        let (controller, defaults, suite) = makeController()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        controller.engine.waitUntilIdle()
+        let position = PanelLayout.topRow[0]
+        let lfoKnob = PanelLayout.bottomRow[5]
+        controller.shiftActive = true
+        controller.setValue(position.parameter(shift: controller.shiftActive, lfo: controller.lfoSelection), 90)
+        controller.shiftActive = false
+        controller.cycleLFO()
+        controller.setValue(lfoKnob.parameter(shift: false, lfo: controller.lfoSelection), 30)
+        controller.cycleLFO()
+        controller.setValue(lfoKnob.parameter(shift: true, lfo: controller.lfoSelection), 100)
+        controller.engine.waitUntilIdle()
+        let received = controller.virtualEvilPet.receivedMessages
+        #expect(received.contains(.controlChange(channel: 0, controller: 42, value: 90)), "SHIFT POSITION = spread CC42")
+        #expect(received.contains(.controlChange(channel: 0, controller: 77, value: 30)), "LFO 2 speed CC77")
+        #expect(received.contains(.controlChange(channel: 0, controller: 83, value: 100)), "LFO 3 type CC83")
+    }
+
     @Test func diagnosticsValueParsing() {
         #expect(DiagnosticsSession.parseValues("20 64 110") == [20, 64, 110])
         #expect(DiagnosticsSession.parseValues("20,200, x 5") == [20, 5])

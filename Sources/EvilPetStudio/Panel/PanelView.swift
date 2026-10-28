@@ -68,6 +68,7 @@ struct PanelView: View {
                        help: "Shows and edits the secondary /…* layer (latched). Holding ⇧ works too.") { pressed in
                     if pressed { controller.shiftActive.toggle() }
                 }
+                AppOnlyCaption(text: "app layer · PET LEDs stay blue")
                 Keycap(title: "PLAY", lit: controller.playHeld,
                        help: "Sends MIDI note 60 (= the PLAY key). Latch: \(controller.playLatch ? "on" : "off") — set in Setup.") { pressed in
                     controller.play(pressed: pressed)
@@ -95,8 +96,22 @@ struct PanelView: View {
                         LEDView(color: Theme.lfoColor(lfo), level: controller.lfoSelection == lfo ? 1 : 0.05, size: 8)
                     }
                 }
+                AppOnlyCaption(text: "knob → LFO \(controller.lfoSelection.rawValue) · CC\(ParameterRegistry.definition(controller.lfoSelection.speed).cc)")
             }
         }
+    }
+}
+
+/// Note under keys whose state lives only in the app: MIDI has no SHIFT or LFO SELECT
+/// command, so the PET's own key state cannot follow (fw 1.63 CC table).
+private struct AppOnlyCaption: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 8, weight: .medium))
+            .foregroundStyle(Theme.ink.opacity(0.6))
+            .help("SHIFT and LFO SELECT have no MIDI command. The app sends the secondary CCs (e.g. /spread* = CC42) or the selected LFO's CCs directly, so the PET's values change while its own SHIFT key and LFO LEDs stay as they are.")
     }
 }
 
@@ -125,16 +140,16 @@ private struct KnobCell: View {
                         .help(Theme.originHelp(controller.origin(active)))
                 }
             }
-            if let ends = slot.endLabels, !shift {
-                HStack {
-                    Text(ends.low)
-                    Spacer()
-                    Text(ends.high)
-                }
-                .font(.system(size: 8, weight: .medium).italic())
-                .foregroundStyle(Theme.ink.opacity(0.75))
-                .frame(width: 96)
+            // Always laid out (hidden under SHIFT) so the panel never shifts under the cursor.
+            HStack {
+                Text(slot.endLabels?.low ?? " ")
+                Spacer()
+                Text(slot.endLabels?.high ?? " ")
             }
+            .font(.system(size: 8, weight: .medium).italic())
+            .foregroundStyle(Theme.ink.opacity(0.75))
+            .frame(width: 96)
+            .opacity(shift ? 0 : 1)
             PanelLabel(primary: slot.primaryLabel, secondary: slot.shiftLabel, highlightSecondary: shift)
             HStack(spacing: 6) {
                 Text(ValueCodec.display(activeValue, for: activeDefinition)).fontWeight(.bold)
