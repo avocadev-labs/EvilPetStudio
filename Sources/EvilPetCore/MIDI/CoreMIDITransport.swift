@@ -118,7 +118,7 @@ public final class CoreMIDITransport: MIDITransport, @unchecked Sendable {
         return MIDIEndpointRef(object)
     }
 
-    private static func info(for endpoint: MIDIEndpointRef) -> MIDIEndpointInfo? {
+    static func info(for endpoint: MIDIEndpointRef) -> MIDIEndpointInfo? {
         guard endpoint != 0 else { return nil }
         var uniqueID: Int32 = 0
         guard MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyUniqueID, &uniqueID) == noErr else { return nil }

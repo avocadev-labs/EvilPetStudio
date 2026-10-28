@@ -14,15 +14,22 @@ struct EvilPetStudioApp: App {
         }
         .windowResizability(.contentMinSize)
         .commands { StudioCommands(controller: controller) }
+
+        Window("MIDI Diagnostics", id: DiagnosticsWindow.id) {
+            DiagnosticsWindow().environmentObject(controller)
+        }
     }
 }
 
 /// Keyboard shortcuts for the panel keys.
 struct StudioCommands: Commands {
     let controller: StudioController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandMenu("Device") {
+            Button("MIDI Diagnostics…") { openWindow(id: DiagnosticsWindow.id) }.keyboardShortcut("d", modifiers: [.command, .option])
+            Divider()
             Button("Toggle SHIFT Layer") { controller.shiftActive.toggle() }.keyboardShortcut("s", modifiers: [.command, .option])
             Button("Next LFO") { controller.cycleLFO() }.keyboardShortcut("l", modifiers: [.command, .option])
             Button("Toggle Record (CC69)") { controller.toggleRecord() }.keyboardShortcut("r", modifiers: [.command, .option])

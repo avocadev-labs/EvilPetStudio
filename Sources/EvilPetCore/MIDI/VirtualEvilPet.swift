@@ -15,6 +15,10 @@ public final class VirtualEvilPet: MIDITransport, @unchecked Sendable {
     private var inputID: Int32?
     private var outputID: Int32?
     private var values: [UInt8: UInt8] = [:]
+    private var received: [MIDIMessage] = []
+
+    /// Every message the virtual device's MIDI IN received, in order.
+    public var receivedMessages: [MIDIMessage] { lock.withLock { received } }
 
     /// Device MIDI channel, 0-based; nil = ANY.
     public var deviceChannel: UInt8? {
@@ -63,6 +67,7 @@ public final class VirtualEvilPet: MIDITransport, @unchecked Sendable {
     public func send(_ messages: [MIDIMessage]) -> Bool {
         let (echo, handler): ([MIDIMessage], (@Sendable ([MIDIMessage]) -> Void)?) = lock.withLock {
             guard outputID != nil else { return ([], nil) }
+            received += messages
             for case .controlChange(let ch, let cc, let value) in messages where accepts(ch) && ParameterRegistry.definition(forCC: cc) != nil {
                 values[cc] = value
             }

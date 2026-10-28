@@ -192,7 +192,8 @@ public final class StudioController: ObservableObject {
 
     private func handleOutbound(_ messages: [MIDIMessage]) {
         lastTransmit = Date()
-        for message in messages { log(.outgoing, message.summary) }
+        let destination = connectedOutputName ?? "no output"
+        for message in messages { log(.outgoing, "\(message.summary)  → \(destination)") }
     }
 
     private func noteHeardChannel(_ message: MIDIMessage) {

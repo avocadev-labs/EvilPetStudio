@@ -4,9 +4,11 @@ import SwiftUI
 /// Always-visible strip: ports, channel, activity LEDs and identify status.
 struct ConnectionBar: View {
     @EnvironmentObject private var controller: StudioController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: 14) {
+            Button("MIDI Diagnostics") { openWindow(id: DiagnosticsWindow.id) }
             PortPicker(title: "Out", endpoints: controller.destinations,
                        selected: controller.connectedOutputID) { controller.selectOutput($0) }
             PortPicker(title: "In", endpoints: controller.sources,
