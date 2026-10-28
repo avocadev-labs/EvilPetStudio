@@ -192,25 +192,51 @@ private struct KnobCell: View {
     }
 }
 
-/// Panel page: the hardware panel plus a hint line.
+/// Panel page: the hardware panel plus a hint line. The panel keeps its fixed design size and is
+/// scaled up uniformly to fill the window; below its natural size the page scrolls instead.
 struct PanelPage: View {
     @EnvironmentObject private var controller: StudioController
+    @State private var panelSize: CGSize = .zero
+
+    private static let padding: CGFloat = 24
+    private static let legendAllowance: CGFloat = 34
+    private static let maxScale: CGFloat = 1.8
 
     var body: some View {
-        ScrollView([.vertical, .horizontal]) {
-            VStack(spacing: 14) {
-                PanelView()
-                HStack(spacing: 16) {
-                    legend(.app, "sent by app")
-                    legend(.hardware, "from device knob")
-                    legend(.unknown, "unknown")
-                    Text("The device never reports its full state; values update when you move a knob on it.")
-                        .foregroundStyle(.secondary)
+        GeometryReader { proxy in
+            let scale = fitScale(in: proxy.size)
+            ScrollView([.vertical, .horizontal]) {
+                VStack(spacing: 14) {
+                    PanelView()
+                        .fixedSize()
+                        .background(GeometryReader { panel in
+                            Color.clear
+                                .onAppear { panelSize = panel.size }
+                                .onChange(of: panel.size) { _, size in panelSize = size }
+                        })
+                        .scaleEffect(scale)
+                        .frame(width: panelSize.width * scale, height: panelSize.height * scale)
+                    HStack(spacing: 16) {
+                        legend(.app, "sent by app")
+                        legend(.hardware, "from device knob")
+                        legend(.unknown, "unknown")
+                        Text("The device never reports its full state; values update when you move a knob on it.")
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.caption)
                 }
-                .font(.caption)
+                .padding(Self.padding)
+                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
             }
-            .padding(24)
         }
+    }
+
+    /// Largest uniform scale (never below 1) at which the panel and legend fit `available`.
+    private func fitScale(in available: CGSize) -> CGFloat {
+        guard panelSize.width > 0, panelSize.height > 0 else { return 1 }
+        let width = (available.width - 2 * Self.padding) / panelSize.width
+        let height = (available.height - 2 * Self.padding - Self.legendAllowance) / panelSize.height
+        return min(max(min(width, height), 1), Self.maxScale)
     }
 
     private func legend(_ origin: ValueOrigin, _ text: String) -> some View {

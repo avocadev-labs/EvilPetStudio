@@ -1,61 +1,31 @@
 import EvilPetCore
 import SwiftUI
 
-/// Top-level pages.
-enum Page: String, CaseIterable, Identifiable {
-    case panel = "Panel"
-    case surface = "Control Surface"
-    case favorites = "Favorites"
-    case capabilities = "Capabilities"
-    case monitor = "MIDI Monitor"
-    case setup = "Setup & Diagnostics"
-
-    var id: String { rawValue }
-
-    var symbol: String {
-        switch self {
-        case .panel: return "slider.horizontal.below.square.filled.and.square"
-        case .surface: return "dial.medium"
-        case .favorites: return "star"
-        case .capabilities: return "checklist"
-        case .monitor: return "waveform.path.ecg"
-        case .setup: return "cable.connector"
-        }
-    }
-}
-
+/// Editor window: compact tab bar, the always-visible MIDI status strip, then the page.
 struct RootView: View {
     @EnvironmentObject private var controller: StudioController
     @State private var page: Page = .panel
 
     var body: some View {
-        NavigationSplitView {
-            List(Page.allCases, selection: $page) { page in
-                Label(page.rawValue, systemImage: page.symbol).tag(page)
-            }
-            .navigationSplitViewColumnWidth(190)
-        } detail: {
-            VStack(spacing: 0) {
-                ConnectionBar()
-                Divider()
-                detail
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+            TabBar(selection: $page)
+            Divider()
+            ConnectionBar()
+            Divider()
+            KeepAliveStack(selection: page) { page in
+                switch page {
+                case .panel: PanelPage()
+                case .surface: SurfacePage()
+                case .favorites: FavoritesPage()
+                case .capabilities: CapabilitiesPage()
+                case .midi: MIDIPage()
+                case .settings: SettingsPage()
+                }
             }
         }
         .background(WindowActivationMonitor(controller: controller))
         .sheet(isPresented: $controller.settingsMenuOpen) {
             SettingsMenuView().environmentObject(controller)
-        }
-    }
-
-    @ViewBuilder private var detail: some View {
-        switch page {
-        case .panel: PanelPage()
-        case .surface: SurfacePage()
-        case .favorites: FavoritesPage()
-        case .capabilities: CapabilitiesPage()
-        case .monitor: MonitorPage()
-        case .setup: SetupPage()
         }
     }
 }
