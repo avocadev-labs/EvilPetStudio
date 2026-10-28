@@ -42,7 +42,10 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(ShiftKeyMonitor())
+        .background(WindowActivationMonitor(controller: controller))
+        .sheet(isPresented: $controller.settingsMenuOpen) {
+            SettingsMenuView().environmentObject(controller)
+        }
     }
 
     @ViewBuilder private var detail: some View {
@@ -57,25 +60,37 @@ struct RootView: View {
     }
 }
 
-/// Holding ⇧ on the keyboard shows the SHIFT layer, like holding the panel's SHIFT key.
-struct ShiftKeyMonitor: NSViewRepresentable {
-    @EnvironmentObject private var controller: StudioController
+/// Makes the first click on an inactive window land on the control under the pointer.
+/// The keyboard Shift key is deliberately NOT bound to the SHIFT layer: the panel's on-screen
+/// SHIFT button is the single source of truth. Shift stays a normal modifier (fine adjust, etc.).
+struct WindowActivationMonitor: NSViewRepresentable {
+    let controller: StudioController
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
+        // Keyboard Shift momentarily holds the SHIFT layer (OR-ed with the virtual latch).
+        context.coordinator.flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+            let held = event.modifierFlags.contains(.shift)
+            MainActor.assumeIsolated {
+                if controller.shiftKeyHeld != held { controller.shiftKeyHeld = held }
+            }
+            return event
+        }
         // A click on an inactive window would otherwise only activate it and be swallowed,
         // so the first press on SHIFT/LFO SELECT/a knob appeared to do nothing.
         context.coordinator.clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
             if let window = event.window, !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
             return event
         }
-        context.coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
-            let held = event.modifierFlags.contains(.shift)
-            if held != context.coordinator.held {
-                context.coordinator.held = held
-                controller.shiftActive = held
+        // Route scroll to the hovered knob/encoder; swallow it there so the panel does not scroll.
+        context.coordinator.scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            let deltaY = event.scrollingDeltaY
+            let precise = event.hasPreciseScrollingDeltas
+            let option = event.modifierFlags.contains(.option)
+            let consumed = MainActor.assumeIsolated {
+                KnobScrollHub.shared.handle(deltaY: deltaY, precise: precise, optionDown: option)
             }
-            return event
+            return consumed ? nil : event
         }
         return view
     }
@@ -85,13 +100,14 @@ struct ShiftKeyMonitor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
-        if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
         if let clickMonitor = coordinator.clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        if let scrollMonitor = coordinator.scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        if let flagsMonitor = coordinator.flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
     }
 
     final class Coordinator {
-        var monitor: Any?
         var clickMonitor: Any?
-        var held = false
+        var scrollMonitor: Any?
+        var flagsMonitor: Any?
     }
 }

@@ -61,16 +61,16 @@ private struct ValueBar: View {
 /// click to send it.
 struct EncoderView: View {
     @EnvironmentObject private var controller: StudioController
-    @State private var dragStart: Int?
 
     var body: some View {
         VStack(spacing: 4) {
-            KnobView(value: UInt8(controller.programIndex), diameter: 72, accent: .clear,
-                     onChange: { controller.turnEncoder(by: Int($0) - controller.programIndex) },
-                     onReset: {})
-                .simultaneousGesture(TapGesture().onEnded { controller.clickEncoder() })
-            Text("drag: preset · click: load").font(.system(size: 9)).foregroundStyle(Theme.ink.opacity(0.7))
+            EndlessEncoderView(diameter: 72)
+            Button("LOAD PC \(controller.programIndex + 1)") { controller.clickEncoder() }
+                .font(.system(size: 9, weight: .semibold))
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+            Text("drag: preset · LOAD: send").font(.system(size: 8)).foregroundStyle(Theme.ink.opacity(0.7))
         }
-        .help("Rotate to pick a preset index, click to send Program Change. The device loads that file index in the folder of the last loaded preset (fw v1.56+).")
+        .help("Rotate to pick a preset index, then press LOAD to send a Program Change. The device loads that file index in the folder of the last loaded preset (fw v1.56+).")
     }
 }

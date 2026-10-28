@@ -39,10 +39,10 @@ public enum CapabilityMatrix {
         row("LFO", "LFO retrigger (OFF / ON / ONE)", .hardware, "LFO menu only. With retrig on, MIDI notes from the app restart the LFO."),
         row("LFO", "Envelope follower gain", .midi, "When an LFO type is ENV FOLLOWER its speed CC acts as follower gain (manual)."),
         row("LFO", "Envelope follower attack / release", .hardware, "LFO menu only."),
-        row("LFO", "LFO → parameter assignments and depths", .hardware, "Set with LFO ASSIGN + knob. Not reachable over MIDI."),
+        row("LFO", "LFO → parameter assignments and depths", .hardware, "Set with LFO ASSIGN + knob; not reachable over MIDI. The app offers an editor-only software modulation route instead."),
         row("LFO", "App-generated modulation", .software, "The app can modulate any CC itself. A received CC replaces the knob value, device LFOs still add on top."),
         row("LFO", "Clear assignments (SHIFT+LFO SELECT)", .hardware, "No MIDI equivalent."),
-        row("LFO", "Random modulation (SHIFT+RANDOM)", .hardware, "No MIDI equivalent."),
+        row("LFO", "Random modulation (SHIFT+RANDOM)", .hardware, "Device engine not reachable over MIDI. The app's RANDOM sends random CCs instead."),
     ]
 
     private static let midiMenu: [Capability] = [
@@ -92,11 +92,11 @@ public enum CapabilityMatrix {
         row("Settings", "RECORD key latched / momentary", .software, "Device setting is menu-only; the app sends CC69 on/off as a latch."),
         row("Settings", "Autostart (OFF / PLAY / REC / PLAY+REC)", .hardware, "Menu only."),
         row("Settings", "Bypass mode (TRUE / BUFFERED / TRAILS)", .hardware, "Menu or SHIFT+BYPASS."),
-        row("Settings", "Bypass on/off", .midi, "CC59 (fw-verified, not in the manual; opt-in; polarity needs a hardware test)."),
+        row("Settings", "Bypass on/off", .midi, "CC59 (fw-verified in the CC map, not in the manual; polarity >63 = on, needs a hardware test)."),
         row("Settings", "Anti-aliasing", .hardware, "Menu only."),
         row("Settings", "Display (screensaver, timeout, contrast…)", .hardware, "Menu only."),
         row("Settings", "Expression pedal morph setup", .hardware, "SHIFT+LFO ASSIGN menu. Driving the morph is CC1."),
-        row("Settings", "To defaults / INIT preset", .hardware, "Menu or SHIFT+CLEAR."),
+        row("Settings", "To defaults / INIT preset", .software, "The app's INIT sends neutral default CCs (with undo). The device's own INIT is menu / SHIFT+CLEAR."),
     ]
 
     private static let presets: [Capability] = [
@@ -111,7 +111,7 @@ public enum CapabilityMatrix {
 
     private static let performance: [Capability] = [
         row("Performance", "PLAY voice", .midi, "MIDI note 60 = PLAY key; other notes pitch the grains, up to 8 voices."),
-        row("Performance", "PLAY latch state", .midi, "CC58 (fw-verified, not in the manual; opt-in)."),
+        row("Performance", "PLAY latch state", .midi, "CC58 (fw-verified in the CC map, not in the manual). The app's PLAY sends it."),
         row("Performance", "RECORD on/off", .midi, "CC69."),
         row("Performance", "Record arm (SHIFT+RECORD)", .hardware, "No MIDI equivalent."),
         row("Performance", "Expression morph", .midi, "CC1."),

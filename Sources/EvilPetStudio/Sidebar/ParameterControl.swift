@@ -66,6 +66,7 @@ struct ParameterControl: View {
                    in: 0...127)
                 .controlSize(.small)
                 .tint(isShiftLayer ? Theme.ledRed : Theme.ledBlue)
+                .scrollAdjustable(value: value) { controller.setValue(id, $0) }
         }
     }
 

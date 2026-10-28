@@ -29,7 +29,9 @@ struct ControllerSendTests {
         #expect(MIDIMessage.controlChange(channel: 2, controller: 49, value: 20).bytes == [0xB2, 0x31, 0x14])
     }
 
-    @Test func playKeySendsNote60OnAndOff() {
+    @Test func playSendsContinueCC58AndNoteInOrderThenStop() {
+        // PLAY: Continue (transport) → CC58 (verified trigger) → note 60 (preserved).
+        // STOP: note 60 off → CC58=0 → Stop. CC58 sends without the reserved-CC opt-in.
         let (controller, defaults, suite) = makeController()
         defer { defaults.removePersistentDomain(forName: suite) }
         controller.engine.waitUntilIdle()
@@ -37,8 +39,23 @@ struct ControllerSendTests {
         controller.play(pressed: false)
         controller.engine.waitUntilIdle()
         #expect(controller.virtualEvilPet.receivedMessages == [
+            .continueClock,
+            .controlChange(channel: 0, controller: 58, value: 127),
             .noteOn(channel: 0, note: 60, velocity: 100),
             .noteOff(channel: 0, note: 60, velocity: 0),
+            .controlChange(channel: 0, controller: 58, value: 0),
+            .stop,
+        ])
+    }
+
+    @Test func bypassSendsCC59WithoutOptIn() {
+        let (controller, defaults, suite) = makeController()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        controller.engine.waitUntilIdle()
+        controller.toggleBypass()
+        controller.engine.waitUntilIdle()
+        #expect(controller.virtualEvilPet.receivedMessages == [
+            .controlChange(channel: 0, controller: 59, value: 127),
         ])
     }
 
@@ -48,9 +65,9 @@ struct ControllerSendTests {
         controller.engine.waitUntilIdle()
         let position = PanelLayout.topRow[0]
         let lfoKnob = PanelLayout.bottomRow[5]
-        controller.shiftActive = true
+        controller.shiftLatched = true
         controller.setValue(position.parameter(shift: controller.shiftActive, lfo: controller.lfoSelection), 90)
-        controller.shiftActive = false
+        controller.shiftLatched = false
         controller.cycleLFO()
         controller.setValue(lfoKnob.parameter(shift: false, lfo: controller.lfoSelection), 30)
         controller.cycleLFO()

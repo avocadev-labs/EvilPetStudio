@@ -11,6 +11,7 @@ struct KnobView: View {
     let onReset: () -> Void
 
     @State private var dragStart: UInt8?
+    @State private var hovering = false
 
     private var angle: Angle { .degrees(-135 + 270 * ValueCodec.normalized(value)) }
 
@@ -47,9 +48,20 @@ struct KnobView: View {
                 .rotationEffect(angle)
         }
         .frame(width: diameter + 12, height: diameter + 12)
+        .overlay {
+            // Subtle hover highlight so it is clear which parameter the scroll will adjust.
+            Circle()
+                .stroke(accent.opacity(hovering ? 0.7 : 0), lineWidth: 2)
+                .frame(width: diameter + 12, height: diameter + 12)
+                .shadow(color: accent.opacity(hovering ? 0.5 : 0), radius: 5)
+                .animation(.easeOut(duration: 0.12), value: hovering)
+                .allowsHitTesting(false)
+        }
         .contentShape(Circle())
         .gesture(drag)
         .onTapGesture(count: 2, perform: onReset)
+        .onHover { hovering = $0 }
+        .scrollAdjustable(value: value, onChange: onChange)
         .accessibilityValue("\(value)")
         .accessibilityAdjustableAction { direction in
             onChange(ValueCodec.clamp(Int(value) + (direction == .increment ? 1 : -1)))
@@ -70,7 +82,7 @@ struct KnobView: View {
 }
 
 /// Radial grip lines of the knob skirt.
-private struct Knurl: Shape {
+struct Knurl: Shape {
     let count: Int
 
     func path(in rect: CGRect) -> Path {

@@ -43,6 +43,15 @@ struct SetupPage: View {
             Toggle("PLAY key latches (tap on / tap off)", isOn: $controller.playLatch)
             Stepper("PLAY velocity: \(controller.settings.playVelocity)", value: $controller.settings.playVelocity, in: 1...127)
                 .fixedSize()
+            Toggle("Send MIDI Clock (24 PPQN) — the device's LFO CLOCK can be set to MIDI",
+                   isOn: $controller.settings.sendMidiClock)
+            if controller.settings.sendMidiClock {
+                Stepper("Clock tempo: \(Int(controller.settings.clockBPM)) BPM",
+                        value: $controller.settings.clockBPM, in: 20...300, step: 1)
+                    .fixedSize()
+                Text(controller.clockRunning ? "Clock running (not sample-accurate)" : "Clock stopped")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

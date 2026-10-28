@@ -5,6 +5,9 @@ import SwiftUI
 /// latched/held; each knob also shows its other layer's value so both stay visible.
 struct PanelView: View {
     @EnvironmentObject private var controller: StudioController
+    @State private var confirmInit = false
+    @State private var showModMatrix = false
+    @State private var showLocks = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -35,18 +38,25 @@ struct PanelView: View {
         }
     }
 
+    private var recordHelp: String {
+        switch controller.recordState {
+        case .unknown: return "CC69 Record Enable. State unknown until the hardware reports or you toggle it."
+        case .on: return "CC69 Record Enable — ON. Click to turn off."
+        case .off: return "CC69 Record Enable — OFF. Click to turn on."
+        }
+    }
+
     private var controlsArea: some View {
         HStack(alignment: .top, spacing: 18) {
             VStack(spacing: 16) {
-                Keycap(title: "RECORD", cap: Theme.recordCap, ledColor: Theme.ledRed, lit: controller.recordActive,
-                       help: "Toggles CC69 Record Enable (documented).") { pressed in
+                Keycap(title: "RECORD", subtitle: controller.recordState == .unknown ? " ?" : nil,
+                       cap: Theme.recordCap, ledColor: Theme.ledRed, lit: controller.recordState == .on,
+                       help: recordHelp) { pressed in
                     if pressed { controller.toggleRecord() }
                 }
                 Keycap(title: "BYPASS", subtitle: " CC59", lit: controller.bypassActive,
                        enabled: controller.bypassAvailable,
-                       help: controller.bypassAvailable
-                           ? "Sends CC59 (fw-verified, not in the manual)."
-                           : "No documented MIDI command. Enable undocumented CCs in Setup to use CC59.") { pressed in
+                       help: "Toggles CC59 Bypass. In the fw 1.63 CC map; not in the manual. Polarity >63 = on.") { pressed in
                     if pressed { controller.toggleBypass() }
                 }
             }
@@ -65,11 +75,11 @@ struct PanelView: View {
             Spacer(minLength: 0)
             VStack(spacing: 16) {
                 Keycap(title: "SHIFT", subtitle: "/*", ledColor: Theme.ledRed, lit: controller.shiftActive,
-                       help: "Shows and edits the secondary /…* layer (latched). Holding ⇧ works too.") { pressed in
-                    if pressed { controller.shiftActive.toggle() }
+                       help: "The single source of truth for the secondary /…* layer. Click to toggle; the keyboard Shift key no longer controls it.") { pressed in
+                    if pressed { controller.shiftLatched.toggle() }
                 }
-                Keycap(title: "PLAY", lit: controller.playHeld,
-                       help: "Sends MIDI note 60 (= the PLAY key). Latch: \(controller.playLatch ? "on" : "off") — set in Setup.") { pressed in
+                Keycap(title: "PLAY", subtitle: " CC58", lit: controller.playHeld,
+                       help: "Toggles PLAY via CC58 (fw-verified). Note 60 does not drive the transport on the hardware. Latch: \(controller.playLatch ? "on" : "off") — set in Setup.") { pressed in
                     controller.play(pressed: pressed)
                 }
             }
@@ -79,23 +89,53 @@ struct PanelView: View {
 
     private var functionKeys: some View {
         HStack(spacing: 30) {
-            FunctionKey(title: "CLEAR/UP", subtitle: "/init*", enabled: false,
-                        help: "Buffer clear / init have no MIDI command (hardware only).") {}
-            FunctionKey(title: "RANDOM", subtitle: "/r.mod*", enabled: false,
-                        help: "The device's random function has no MIDI command. An app-side randomizer arrives in Phase 4.") {}
-            FunctionKey(title: "LFO ASSIGN", subtitle: "/expr*", enabled: false,
-                        help: "LFO assignments and expression setup are hardware only.") {}
+            FunctionKey(title: "CLEAR/UP", subtitle: "/init*", enabled: true,
+                        help: "INIT: resets the sound parameters to neutral defaults over MIDI (with undo). "
+                            + "Clearing the recorded buffer is hardware-only — no MIDI command exists.") {
+                confirmInit = true
+            }
+            FunctionKey(title: "RANDOM", subtitle: "/r.mod*", enabled: true,
+                        help: "App-side randomizer: sends random values to the unlocked sound CCs (MIX excluded). "
+                            + "Not the device's internal RANDOM. Right-click for locks and undo.") {
+                controller.randomizeParameters()
+            }
+            .contextMenu {
+                Button("Undo last RANDOM / INIT") { controller.undoFunction() }.disabled(!controller.canUndoFunction)
+                Button("Configure parameter locks…") { showLocks = true }
+            }
+            FunctionKey(title: "LFO ASSIGN", subtitle: "/expr*", glow: Theme.ledPink,
+                        enabled: true,
+                        help: "The device's LFO ASSIGN has no MIDI command, so it cannot be set remotely. "
+                            + "This opens an editor-only software modulation route instead.") {
+                showModMatrix = true
+            }
             VStack(spacing: 4) {
                 FunctionKey(title: "LFO SELECT", subtitle: "/clear*", glow: Theme.lfoColor(controller.lfoSelection), enabled: true,
-                            help: "Chooses which LFO the LFO SPEED/type knob addresses in the app (CC76–78 / 81–83). Does not change the device's own selection.") {
+                            help: "Chooses which LFO the LFO SPEED/type knob addresses in the app (CC76–78 / 81–83), "
+                                + "with independent values per LFO. The device's own LFO selection cannot be changed over MIDI.") {
                     controller.cycleLFO()
                 }
                 HStack(spacing: 6) {
                     ForEach(LFOSelection.allCases, id: \.self) { lfo in
                         LEDView(color: Theme.lfoColor(lfo), level: controller.lfoSelection == lfo ? 1 : 0.05, size: 8)
                     }
-                }            }
+                }
+            }
+            if controller.canUndoFunction {
+                Button("Undo") { controller.undoFunction() }
+                    .controlSize(.small)
+                    .help("Restore the parameters from before the last RANDOM or INIT.")
+            }
         }
+        .confirmationDialog("Reset all sound parameters to neutral defaults?",
+                            isPresented: $confirmInit, titleVisibility: .visible) {
+            Button("Reset (INIT)", role: .destructive) { controller.initializeParameters() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Sends default values for the sound CCs. The recorded buffer is not affected. Undo is available afterwards.")
+        }
+        .popover(isPresented: $showModMatrix) { SoftwareModMatrixView().environmentObject(controller) }
+        .popover(isPresented: $showLocks) { RandomLocksView().environmentObject(controller) }
     }
 }
 
@@ -110,16 +150,18 @@ private struct KnobCell: View {
         let active = slot.parameter(shift: shift, lfo: lfo)
         let other = slot.parameter(shift: !shift, lfo: lfo)
         let activeValue = controller.value(active)
+        // Knob position follows the live modulation (base + offset); the base is never overwritten.
+        let displayedValue = controller.displayValue(active)
         let activeDefinition = ParameterRegistry.definition(active)
         let otherDefinition = ParameterRegistry.definition(other)
         VStack(spacing: 2) {
             HStack(alignment: .center, spacing: 6) {
-                KnobView(value: activeValue, accent: shift ? Theme.ledRed : Theme.ledBlue,
+                KnobView(value: displayedValue, accent: shift ? Theme.ledRed : Theme.ledBlue,
                          onChange: { controller.setValue(active, $0) },
                          onReset: { controller.reset(active) })
                 VStack(spacing: 6) {
                     LEDView(color: shift ? Theme.ledRed : (slot.id == 18 ? Theme.lfoColor(lfo) : Theme.ledBlue),
-                            level: ValueCodec.normalized(activeValue))
+                            level: ValueCodec.normalized(displayedValue))
                     Circle().fill(Theme.originColor(controller.origin(active))).frame(width: 6, height: 6)
                         .help(Theme.originHelp(controller.origin(active)))
                 }

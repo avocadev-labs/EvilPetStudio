@@ -9,7 +9,12 @@ public final class StudioController: ObservableObject {
     @Published public var settings: MIDISettings {
         didSet { settingsDidChange(from: oldValue) }
     }
-    @Published public var shiftActive = false
+    /// SHIFT layer latched by the virtual SHIFT button (a click toggles it).
+    @Published public var shiftLatched = false
+    /// SHIFT layer held momentarily by the keyboard Shift key.
+    @Published public var shiftKeyHeld = false
+    /// Effective SHIFT: the virtual latch OR the keyboard Shift key held.
+    public var shiftActive: Bool { shiftLatched || shiftKeyHeld }
     @Published public var lfoSelection: LFOSelection = .lfo1
     /// Parameter most recently changed from either side, for the OLED readout.
     @Published public internal(set) var lastTouched: (id: ParameterID, origin: ValueOrigin)?
@@ -25,6 +30,60 @@ public final class StudioController: ObservableObject {
     @Published public internal(set) var transportError: String?
     @Published public internal(set) var playHeld = false
     @Published public var playLatch = false
+
+    /// Hardware playback state, driven only by the learned PLAY message (nil = unknown/stopped).
+    @Published public internal(set) var playbackActive = false
+    /// The last incoming message and when it arrived, for menu-bar activity pulses.
+    @Published public internal(set) var lastIncoming: (summary: String, at: Date)?
+    /// True while a "Learn PLAY" pass is waiting for the next hardware message.
+    @Published public internal(set) var isLearningPlay = false
+
+    // MARK: Function keys (RANDOM / INIT)
+
+    /// Parameters the user has locked out of RANDOM and INIT.
+    @Published public var functionLocks: Set<ParameterID> = []
+    /// True when the last RANDOM/INIT can be undone.
+    @Published public internal(set) var canUndoFunction = false
+    /// Snapshot captured before the last RANDOM/INIT, for one-level undo.
+    var functionUndoSnapshot: [ParameterID: UInt8]?
+
+    // MARK: Software modulation (LFO ASSIGN alternative, editor-only)
+
+    /// An app-generated LFO that sweeps one CC parameter. This is NOT the device's internal LFO
+    /// routing (which has no MIDI command); it is clearly labelled editor-only in the UI.
+    /// Three editor-only software LFOs. Each keeps its own settings and assignment list, so
+    /// switching the selected LFO in the UI never disturbs the others.
+    @Published public var softwareLFOs: [SoftwareLFO] = [SoftwareLFO(), SoftwareLFO(), SoftwareLFO()] {
+        didSet { if softwareLFOs != oldValue { updateSoftwareMod() } }
+    }
+    /// Which software LFO the panel is editing (0…2).
+    @Published public var selectedSoftwareLFO = 0
+
+    /// The encoder-driven software Settings menu.
+    @Published public var settingsMenuOpen = false
+    @Published public var settingsIndex = 0
+    /// Live signed modulation offset per parameter, shown on the knobs without changing the base.
+    @Published public internal(set) var modOffsets: [ParameterID: Int] = [:]
+    /// Measured tempo of incoming MIDI Clock, or nil when none is arriving.
+    @Published public internal(set) var incomingBPM: Double?
+    /// Sync status for the modulation panel.
+    @Published public internal(set) var clockSyncStatus: ClockSyncStatus = .internalFree
+
+    var modTimer: Timer?
+    var modStartTime = Date()
+    // Per-LFO integrated phase (0…1), advanced by elapsed time × frequency so a rate change never
+    // jumps the phase. Shared by the modulation engine and the waveform preview.
+    var lfoPhases: [Double] = [0, 0, 0]
+    var lastModTick: Date?
+    // Per-LFO last phase, for detecting the wrap that samples a new random (sample & hold) value.
+    var lfoRandomValue: [Double] = [0, 0, 0]
+    var lfoLastPhase: [Double] = [0, 0, 0]
+    // Clock measurement.
+    var lastClockPulse: Date?
+    var lastClockReceived: Date?
+    var clockIntervals: [Double] = []
+    // Last value actually sent per modulated parameter, to avoid redundant MIDI traffic.
+    var lastModSent: [ParameterID: UInt8] = [:]
     @Published public internal(set) var bypassActive = false
     /// Program number the encoder points at (0…127). Sent only on encoder click.
     @Published public internal(set) var programIndex = 0
@@ -44,6 +103,7 @@ public final class StudioController: ObservableObject {
     let virtualDevice = VirtualEvilPet()
     var coreMIDI: CoreMIDITransport?
     private var statsTimer: Timer?
+    private var clockTimer: Timer?
     private var saveWork: DispatchWorkItem?
 
     /// - Parameter store: Preference storage (inject a suite for tests).
@@ -69,6 +129,25 @@ public final class StudioController: ObservableObject {
         statsTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshStatistics() }
         }
+        updateClock()
+    }
+
+    /// Published for the Setup UI: whether the MIDI Clock generator is currently ticking.
+    @Published public internal(set) var clockRunning = false
+
+    /// Starts or stops the opt-in MIDI Clock generator to match the current settings. The clock
+    /// ticks 24 PPQN to the connected output only; ticks are not logged to the monitor. This is a
+    /// RunLoop timer, so it carries normal timer jitter — adequate for LFO sync, not sample-accurate.
+    func updateClock() {
+        clockTimer?.invalidate()
+        clockTimer = nil
+        clockRunning = false
+        guard settings.sendMidiClock, !settings.useVirtualDevice else { return }
+        let interval = 60.0 / (settings.clockBPM * 24.0)
+        clockRunning = true
+        clockTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.engine.sendNow([.clock], logged: false) }
+        }
     }
 
     /// The virtual device, exposed so diagnostics can simulate hardware knob moves.
@@ -82,7 +161,10 @@ public final class StudioController: ObservableObject {
     /// Whether the app may transmit this parameter. CC58/59/97 are not in the manual and change
     /// play/bypass/radio state, so they stay opt-in until confirmed on hardware.
     public func isSendable(_ id: ParameterID) -> Bool {
-        ParameterRegistry.definition(id).group != .undocumented || settings.enableReservedCCs
+        // PLAY (CC58) and BYPASS (CC59) are confirmed in the fw 1.63 CC map and verified against
+        // the hardware, so they send without the reserved-CC opt-in. Other undocumented CCs stay gated.
+        if id == .playEnable || id == .bypassEnable { return true }
+        return ParameterRegistry.definition(id).group != .undocumented || settings.enableReservedCCs
     }
 
     // MARK: - Favorites
@@ -169,7 +251,9 @@ public final class StudioController: ObservableObject {
             case .echo(let message):
                 log(.echo, message.summary)
             case .message(let message):
+                if case .clock = message { observeClockPulse() }
                 noteHeardChannel(message)
+                observeForMenuBar(message)
                 switch InboundRouter.route(message, channel: settings.wireChannel, anyChannel: settings.receiveAnyChannel) {
                 case .parameter(let id, let value):
                     state.applyRemote(id, value)
@@ -188,6 +272,38 @@ public final class StudioController: ObservableObject {
         }
         if ignoredChannel + unmapped > 0 { engine.count(ignoredChannel: ignoredChannel, unmappedCC: unmapped) }
         scheduleStateSave()
+    }
+
+    /// Starts a Learn PLAY pass: the next note/CC from the hardware becomes the PLAY trigger.
+    public func beginLearnPlay() { isLearningPlay = true }
+
+    /// Cancels a Learn PLAY pass without changing the stored trigger.
+    public func cancelLearnPlay() { isLearningPlay = false }
+
+    /// Clears the learned PLAY trigger; playback state then stays unknown (gray).
+    public func clearLearnedPlay() {
+        settings.learnedPlay = nil
+        playbackActive = false
+    }
+
+    /// Feeds every incoming (non-echo) message to the menu-bar layer: records the last
+    /// message for activity pulses, captures the PLAY trigger during a learn pass, and
+    /// updates `playbackActive` only when the learned PLAY message says so. Playback is
+    /// never inferred from unrelated CC traffic.
+    private func observeForMenuBar(_ message: MIDIMessage) {
+        lastIncoming = (message.summary, Date())
+        if isLearningPlay, let trigger = PlayTrigger.learn(from: message) {
+            settings.learnedPlay = trigger
+            isLearningPlay = false
+            if let state = trigger.playbackState(for: message, anyChannel: settings.receiveAnyChannel) {
+                playbackActive = state
+            }
+            return
+        }
+        if let trigger = settings.learnedPlay,
+           let state = trigger.playbackState(for: message, anyChannel: settings.receiveAnyChannel) {
+            playbackActive = state
+        }
     }
 
     private func handleOutbound(_ messages: [MIDIMessage]) {
@@ -220,6 +336,10 @@ public final class StudioController: ObservableObject {
         }
         if old.useVirtualDevice != settings.useVirtualDevice { startTransport() }
         if old.channel != settings.channel { state.invalidateOrigins() }
+        if old.sendMidiClock != settings.sendMidiClock || old.clockBPM != settings.clockBPM
+            || old.useVirtualDevice != settings.useVirtualDevice {
+            updateClock()
+        }
     }
 
     private func scheduleStateSave() {

@@ -75,8 +75,10 @@ public final class MIDIEngine: @unchecked Sendable {
     }
 
     /// Sends messages immediately, bypassing the throttle (notes, program changes, panic).
-    public func sendNow(_ messages: [MIDIMessage]) {
-        queue.async { self.transmit(messages) }
+    /// Sends immediately. `logged` false suppresses the monitor callback, used for MIDI Clock
+    /// ticks (24 PPQN) so they do not flood the monitor.
+    public func sendNow(_ messages: [MIDIMessage], logged: Bool = true) {
+        queue.async { self.transmit(messages, logged: logged) }
     }
 
     /// Forgets that a CC was sent, so the next app value goes out even if unchanged.
@@ -108,7 +110,7 @@ public final class MIDIEngine: @unchecked Sendable {
         }
     }
 
-    private func transmit(_ messages: [MIDIMessage]) {
+    private func transmit(_ messages: [MIDIMessage], logged: Bool = true) {
         guard !messages.isEmpty else { return }
         let now = clock()
         if transport.send(messages) {
@@ -116,7 +118,7 @@ public final class MIDIEngine: @unchecked Sendable {
             for case .controlChange(let channel, let controller, let value) in messages {
                 echo.didSend(CCKey(channel: channel, controller: controller), value: value, at: now)
             }
-            outboundHandler?(messages)
+            if logged { outboundHandler?(messages) }
         } else {
             stats.sendFailures += messages.count
         }

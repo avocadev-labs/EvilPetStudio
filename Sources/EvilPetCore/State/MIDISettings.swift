@@ -23,8 +23,48 @@ public struct MIDISettings: Codable, Equatable, Sendable {
     public var autoReconnect = true
     /// Velocity for the PLAY key's note 60.
     public var playVelocity: Int = 100
+    /// The MIDI message learned from the hardware as its PLAY/playback indicator.
+    /// Nil until the user runs a "Learn PLAY" pass; never assumed.
+    public var learnedPlay: PlayTrigger?
+    /// Hold a power-management assertion while playback is active. Off by default.
+    public var preventSleepWhilePlaying = false
+    /// Transmit MIDI Clock (0xF8) at 24 PPQN to the connected output. Off by default so the app
+    /// never adds a second clock when another source already drives the device.
+    public var sendMidiClock = false
+    /// Tempo for the generated MIDI Clock, in BPM.
+    public var clockBPM: Double = 120
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case inputID, inputName, outputID, outputName, channel, receiveAnyChannel
+        case throttleMilliseconds, echoWindowMilliseconds, useVirtualDevice
+        case enableReservedCCs, autoReconnect, playVelocity, learnedPlay, preventSleepWhilePlaying
+        case sendMidiClock, clockBPM
+    }
+
+    /// Decodes tolerantly: any key missing from older stored preferences falls back to its
+    /// default instead of failing the whole decode (which would wipe saved ports/channel).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = MIDISettings()
+        inputID = try c.decodeIfPresent(Int32.self, forKey: .inputID)
+        inputName = try c.decodeIfPresent(String.self, forKey: .inputName)
+        outputID = try c.decodeIfPresent(Int32.self, forKey: .outputID)
+        outputName = try c.decodeIfPresent(String.self, forKey: .outputName)
+        channel = try c.decodeIfPresent(Int.self, forKey: .channel) ?? d.channel
+        receiveAnyChannel = try c.decodeIfPresent(Bool.self, forKey: .receiveAnyChannel) ?? d.receiveAnyChannel
+        throttleMilliseconds = try c.decodeIfPresent(Double.self, forKey: .throttleMilliseconds) ?? d.throttleMilliseconds
+        echoWindowMilliseconds = try c.decodeIfPresent(Double.self, forKey: .echoWindowMilliseconds) ?? d.echoWindowMilliseconds
+        useVirtualDevice = try c.decodeIfPresent(Bool.self, forKey: .useVirtualDevice) ?? d.useVirtualDevice
+        enableReservedCCs = try c.decodeIfPresent(Bool.self, forKey: .enableReservedCCs) ?? d.enableReservedCCs
+        autoReconnect = try c.decodeIfPresent(Bool.self, forKey: .autoReconnect) ?? d.autoReconnect
+        playVelocity = try c.decodeIfPresent(Int.self, forKey: .playVelocity) ?? d.playVelocity
+        learnedPlay = try c.decodeIfPresent(PlayTrigger.self, forKey: .learnedPlay)
+        preventSleepWhilePlaying = try c.decodeIfPresent(Bool.self, forKey: .preventSleepWhilePlaying) ?? d.preventSleepWhilePlaying
+        sendMidiClock = try c.decodeIfPresent(Bool.self, forKey: .sendMidiClock) ?? d.sendMidiClock
+        clockBPM = try c.decodeIfPresent(Double.self, forKey: .clockBPM) ?? d.clockBPM
+    }
 
     public static let channelRange = 1...16
     public static let throttleRange = 0.0...200.0
@@ -42,6 +82,7 @@ public struct MIDISettings: Codable, Equatable, Sendable {
         copy.echoWindowMilliseconds = echoWindowMilliseconds.isFinite
             ? min(max(echoWindowMilliseconds, Self.echoWindowRange.lowerBound), Self.echoWindowRange.upperBound) : 300
         copy.playVelocity = min(max(playVelocity, 1), 127)
+        copy.clockBPM = clockBPM.isFinite ? min(max(clockBPM, 20), 300) : 120
         return copy
     }
 }
