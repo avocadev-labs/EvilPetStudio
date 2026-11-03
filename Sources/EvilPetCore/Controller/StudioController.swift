@@ -20,6 +20,12 @@ public final class StudioController: ObservableObject {
     @Published public internal(set) var lastTouched: (id: ParameterID, origin: ValueOrigin)?
     @Published public internal(set) var lastTransmit: Date?
     @Published public internal(set) var lastReceive: Date?
+    /// Adapter / EVIL PET presence, re-evaluated on port changes, received MIDI and the stats timer.
+    @Published public internal(set) var presence = ConnectionPresence.disconnected
+    /// Whether the last message from the PET's port was the PET's own or a THRU echo of an app send.
+    @Published public internal(set) var lastHeardWasEcho = false
+    /// When the adapter's ports last came online; earlier messages do not prove the current link.
+    var adapterOnlineSince: Date?
     @Published public internal(set) var monitor = MonitorLog()
     @Published public var monitorPaused = false
     @Published public internal(set) var statistics = MIDIStatistics()
@@ -30,9 +36,13 @@ public final class StudioController: ObservableObject {
     @Published public internal(set) var transportError: String?
     /// True while the app holds note 60 (sent with PLAY). Not the play state: see `keyState(.play)`.
     @Published public internal(set) var playHeld = false
-    @Published public var playLatch = false
+    /// PLAY key mode, stored in `settings` so it survives relaunches.
+    public var playLatch: Bool {
+        get { settings.playLatch }
+        set { settings.playLatch = newValue }
+    }
 
-    /// Hardware playback state, driven only by the learned PLAY message (nil = unknown/stopped).
+    /// True only while the device has confirmed PLAY on (derived from `keyStates`).
     @Published public internal(set) var playbackActive = false
     /// The last incoming message and when it arrived, for menu-bar activity pulses.
     @Published public internal(set) var lastIncoming: (summary: String, at: Date)?
@@ -43,10 +53,22 @@ public final class StudioController: ObservableObject {
 
     /// Parameters the user has locked out of RANDOM and INIT.
     @Published public var functionLocks: Set<ParameterID> = []
-    /// True when the last RANDOM/INIT can be undone.
+    /// True when the last RANDOM / INIT / R.MOD / LFO CLEAR can be undone.
     @Published public internal(set) var canUndoFunction = false
-    /// Snapshot captured before the last RANDOM/INIT, for one-level undo.
-    var functionUndoSnapshot: [ParameterID: UInt8]?
+    /// What the last function press did, in words (shown under the function keys). Says plainly
+    /// when nothing reached the device, so a pressed-key animation is never mistaken for success.
+    @Published public internal(set) var functionStatus: String?
+    /// Snapshot captured before the last function action, for one-level undo.
+    var functionUndoSnapshot: FunctionUndo?
+    /// The action that captured `functionUndoSnapshot`, so a repeated SHIFT + CLEAR can restore it.
+    var functionUndoAction: FunctionAction?
+    /// Drag-to-assign lines for the selected software LFO are shown (LFO ASSIGN).
+    @Published public var lfoAssignEditing = false
+    /// The expression (CC1) panel is open (SHIFT + LFO ASSIGN, 1 s).
+    @Published public var expressionPanelOpen = false
+    /// The LFO the PET itself has selected, as revealed by its LFO SPEED / type knob CCs (76–78 /
+    /// 81–83). Nil until such a knob moves; the PET reports nothing on an LFO SELECT press.
+    @Published public internal(set) var hardwareLFOSeen: LFOSelection?
 
     // MARK: Software modulation (LFO ASSIGN alternative, editor-only)
 
@@ -55,10 +77,18 @@ public final class StudioController: ObservableObject {
     /// Three editor-only software LFOs. Each keeps its own settings and assignment list, so
     /// switching the selected LFO in the UI never disturbs the others.
     @Published public var softwareLFOs: [SoftwareLFO] = [SoftwareLFO(), SoftwareLFO(), SoftwareLFO()] {
-        didSet { if softwareLFOs != oldValue { updateSoftwareMod() } }
+        didSet {
+            guard softwareLFOs != oldValue else { return }
+            updateSoftwareMod()
+            store.save(softwareLFOs, key: PreferenceStore.softwareLFOsKey)
+        }
     }
-    /// Which software LFO the panel is editing (0…2).
-    @Published public var selectedSoftwareLFO = 0
+    /// Which software LFO the panel is editing (0…2). It is the LFO SELECT choice, so the LFO SPEED
+    /// knob and modulation assignment always address the same LFO.
+    public var selectedSoftwareLFO: Int {
+        get { lfoSelection.rawValue - 1 }
+        set { lfoSelection = LFOSelection(rawValue: min(max(newValue, 0), 2) + 1) ?? .lfo1 }
+    }
 
     /// The encoder-driven software Settings menu.
     @Published public var settingsMenuOpen = false
@@ -86,7 +116,10 @@ public final class StudioController: ObservableObject {
     // Last value actually sent per modulated parameter, to avoid redundant MIDI traffic.
     var lastModSent: [ParameterID: UInt8] = [:]
     /// Requested vs device-reported state of the level-CC keys (PLAY, RECORD, BYPASS).
-    @Published public internal(set) var keyStates = KeyStateTracker()
+    /// The single source of truth for PLAY / RECORD / BYPASS (requested, reported, aligned).
+    @Published public internal(set) var keyStates = KeyStateTracker() {
+        didSet { playbackActive = keyStates.reading(.playEnable).indicator == .confirmedOn }
+    }
     /// Program number the encoder points at (0…127). Sent only on encoder click.
     @Published public internal(set) var programIndex = 0
     @Published public internal(set) var lastSentProgram: Int?
@@ -117,7 +150,12 @@ public final class StudioController: ObservableObject {
                                  throttleInterval: loaded.throttleMilliseconds / 1000,
                                  echoWindow: loaded.echoWindowMilliseconds / 1000)
         if let saved = store.load([ParameterID: UInt8].self, key: PreferenceStore.lastStateKey) {
-            state.assume(saved)
+            // PLAY / RECORD / BYPASS are hardware states that may have changed while the app was
+            // closed: never restore them as if they were known.
+            state.assume(saved.filter { PanelKey.key(for: $0.key) == nil })
+        }
+        if let lfos = store.load([SoftwareLFO].self, key: PreferenceStore.softwareLFOsKey), lfos.count == 3 {
+            softwareLFOs = lfos
         }
         favorites = store.load([ParameterID].self, key: PreferenceStore.favoritesKey) ?? Self.defaultFavorites
         engine.setHandlers(
@@ -132,6 +170,7 @@ public final class StudioController: ObservableObject {
             MainActor.assumeIsolated { self?.refreshStatistics() }
         }
         updateClock()
+        updateSoftwareMod()  // restored LFOs resume; `didSet` does not run inside init
     }
 
     /// Published for the Setup UI: whether the MIDI Clock generator is currently ticking.
@@ -198,9 +237,10 @@ public final class StudioController: ObservableObject {
     public func setValue(_ id: ParameterID, _ value: UInt8) {
         guard isSendable(id) else { return }
         let clamped = min(value, 127)
+        // Hardware-state keys always go through the key path (full PLAY sequence, never skipped).
+        if let key = PanelKey.key(for: id) { return send(key, on: ValueCodec.isOn(clamped)) }
         guard clamped != state.value(id) || state.origin(id) != .app else { return }
         state.applyLocal(id, clamped)
-        if PanelKey.key(for: id) != nil { keyStates.request(id, ValueCodec.isOn(clamped)) }
         lastTouched = (id, .app)
         engine.sendCC(channel: settings.wireChannel, controller: ParameterRegistry.definition(id).cc, value: clamped)
         scheduleStateSave()
@@ -253,6 +293,8 @@ public final class StudioController: ObservableObject {
 
     private func handleInbound(_ batch: [MIDIEngine.Inbound]) {
         lastReceive = Date()
+        lastHeardWasEcho = batch.allSatisfy { if case .echo = $0 { return true }; return false }
+        refreshPresence()
         var ignoredChannel = 0
         var unmapped = 0
         for item in batch {
@@ -267,7 +309,8 @@ public final class StudioController: ObservableObject {
                 case .parameter(let id, let value):
                     state.applyRemote(id, value)
                     // Echoes never reach here (EchoSuppressor), so this is a genuine device report.
-                    if PanelKey.key(for: id) != nil { keyStates.report(id, ValueCodec.isOn(value)) }
+                    if let key = PanelKey.key(for: id) { keyStates.report(id, KeyFeedbackPolarity.isOn(reported: value, for: key)) }
+                    if let lfo = LFOSelection.owner(of: id) { hardwareLFOSeen = lfo }
                     lastTouched = (id, .hardware)
                     log(.incoming, message.summary)
                 case .wrongChannel:
@@ -294,7 +337,6 @@ public final class StudioController: ObservableObject {
     /// Clears the learned PLAY trigger; playback state then stays unknown (gray).
     public func clearLearnedPlay() {
         settings.learnedPlay = nil
-        playbackActive = false
     }
 
     /// Feeds every incoming (non-echo) message to the menu-bar layer: records the last
@@ -306,15 +348,18 @@ public final class StudioController: ObservableObject {
         if isLearningPlay, let trigger = PlayTrigger.learn(from: message) {
             settings.learnedPlay = trigger
             isLearningPlay = false
-            if let state = trigger.playbackState(for: message, anyChannel: settings.receiveAnyChannel) {
-                playbackActive = state
-            }
+            reportLearnedPlay(trigger, message)
             return
         }
-        if let trigger = settings.learnedPlay,
-           let state = trigger.playbackState(for: message, anyChannel: settings.receiveAnyChannel) {
-            playbackActive = state
-        }
+        if let trigger = settings.learnedPlay { reportLearnedPlay(trigger, message) }
+    }
+
+    /// A learned PLAY message other than CC58 feeds the same key state; CC58 itself is already
+    /// reported (with the shared polarity) by the inbound router.
+    private func reportLearnedPlay(_ trigger: PlayTrigger, _ message: MIDIMessage) {
+        guard !(trigger.kind == .controlChange && trigger.number == 58),
+              let state = trigger.playbackState(for: message, anyChannel: settings.receiveAnyChannel) else { return }
+        keyStates.report(.playEnable, state)
     }
 
     private func handleOutbound(_ messages: [MIDIMessage]) {
@@ -331,6 +376,17 @@ public final class StudioController: ObservableObject {
     private func refreshStatistics() {
         let latest = engine.statistics()
         if latest != statistics { statistics = latest }
+        refreshPresence()
+    }
+
+    /// Re-evaluates presence from CoreMIDI port state and received MIDI. Sends nothing.
+    func refreshPresence(now: Date = Date()) {
+        let online = adapterIsOnline
+        if online, adapterOnlineSince == nil { adapterOnlineSince = now }
+        if !online { adapterOnlineSince = nil }
+        let next = ConnectionPresence.evaluate(adapterConnected: online, adapterSince: adapterOnlineSince,
+                                               lastHeard: lastReceive, now: now)
+        if next != presence { presence = next }
     }
 
     // MARK: - Persistence

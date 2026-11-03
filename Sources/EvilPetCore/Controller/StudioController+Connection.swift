@@ -13,6 +13,14 @@ extension StudioController {
     }
 
     public var connectedInputID: Int32? { activeTransport?.connectedInput }
+
+    /// The adapter's input and output ports are connected and online (virtual device: always).
+    var adapterIsOnline: Bool {
+        if settings.useVirtualDevice { return connectedInputID != nil }
+        guard let input = connectedInputID, let output = connectedOutputID else { return false }
+        return sources.contains { $0.uniqueID == input && $0.isOnline }
+            && destinations.contains { $0.uniqueID == output && $0.isOnline }
+    }
     public var connectedOutputID: Int32? { activeTransport?.connectedOutput }
 
     public var connectedInputName: String?{ name(of: activeTransport?.connectedInput, in: sources) }
@@ -53,6 +61,7 @@ extension StudioController {
         }
         sources = transport.sources()
         destinations = transport.destinations()
+        defer { refreshPresence() }
         guard !settings.useVirtualDevice else { return }
         autoSelectIfUnconfigured()
         guard settings.autoReconnect else { return }

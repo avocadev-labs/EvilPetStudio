@@ -15,21 +15,23 @@ struct EvilPetStudioApp: App {
         Window("EVIL PET Studio", id: Self.editorWindowID) {
             RootView()
                 .environmentObject(controller)
-                .frame(minWidth: 1180, minHeight: 760)
+                // Small floor only: RootView sizes the window to the current tab (the Panel tab hugs the panel).
+                .frame(minWidth: 480, minHeight: 360)
         }
+        .defaultSize(width: 924, height: 760)
         .windowResizability(.contentMinSize)
         .commands { StudioCommands(controller: controller) }
 
         Window("MIDI Diagnostics", id: DiagnosticsWindow.id) {
             DiagnosticsWindow().environmentObject(controller)
+                .frame(minWidth: 980, minHeight: 640)
         }
 
-        MenuBarExtra {
-            MenuBarContentView(controller: controller)
-        } label: {
-            MenuBarLabel()
+        Window("EVIL PET Card", id: CardBrowserWindow.id) {
+            CardBrowserView(expanded: true).frame(minWidth: 780, minHeight: 520)
         }
-        .menuBarExtraStyle(.window)
+        .defaultSize(width: 980, height: 640)
+        // The EVLPT menu-bar item is an AppKit status item (AppDelegate): one click opens this editor.
     }
 }
 
@@ -39,8 +41,13 @@ struct StudioCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // Hand SwiftUI's own window opener to the EVLPT status item, so a click can reopen the
+        // single editor window after it was closed (never a duplicate).
+        let _ = AppDelegate.registerEditorOpener { openWindow(id: EvilPetStudioApp.editorWindowID) }
+        let _ = CardBrowserWindow.registerOpener { openWindow(id: CardBrowserWindow.id) }
         CommandMenu("Device") {
             Button("MIDI Diagnostics…") { openWindow(id: DiagnosticsWindow.id) }.keyboardShortcut("d", modifiers: [.command, .option])
+            Button("EVIL PET Card…") { openWindow(id: CardBrowserWindow.id) }.keyboardShortcut("k", modifiers: [.command, .option])
             Divider()
             Button("Toggle SHIFT Layer") { controller.shiftLatched.toggle() }.keyboardShortcut("s", modifiers: [.command, .option])
             Button("Next LFO") { controller.cycleLFO() }.keyboardShortcut("l", modifiers: [.command, .option])

@@ -77,6 +77,8 @@ struct SettingsMenuView: View {
                 Text(ValueCodec.display(controller.value(id), for: definition))
                     .font(.caption.monospacedDigit()).frame(width: 52, alignment: .trailing)
             }
+        case .midiToggle(let id) where PanelKey.key(for: id) != nil:
+            KeyStateBadge(key: PanelKey.key(for: id)!)
         case .midiToggle(let id):
             Toggle("", isOn: Binding(
                 get: { ValueCodec.isOn(controller.value(id)) },

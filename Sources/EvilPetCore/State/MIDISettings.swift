@@ -21,6 +21,9 @@ public struct MIDISettings: Codable, Equatable, Sendable {
     public var enableReservedCCs = false
     /// Reconnect saved ports automatically when they reappear.
     public var autoReconnect = true
+    /// PLAY key mode: true = tap on / tap off, false = plays while held. Saved so a relaunch or
+    /// rebuild never silently switches PLAY back to momentary.
+    public var playLatch = false
     /// Velocity for the PLAY key's note 60.
     public var playVelocity: Int = 100
     /// The MIDI message learned from the hardware as its PLAY/playback indicator.
@@ -39,7 +42,7 @@ public struct MIDISettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case inputID, inputName, outputID, outputName, channel, receiveAnyChannel
         case throttleMilliseconds, echoWindowMilliseconds, useVirtualDevice
-        case enableReservedCCs, autoReconnect, playVelocity, learnedPlay, preventSleepWhilePlaying
+        case enableReservedCCs, autoReconnect, playLatch, playVelocity, learnedPlay, preventSleepWhilePlaying
         case sendMidiClock, clockBPM
     }
 
@@ -59,6 +62,7 @@ public struct MIDISettings: Codable, Equatable, Sendable {
         useVirtualDevice = try c.decodeIfPresent(Bool.self, forKey: .useVirtualDevice) ?? d.useVirtualDevice
         enableReservedCCs = try c.decodeIfPresent(Bool.self, forKey: .enableReservedCCs) ?? d.enableReservedCCs
         autoReconnect = try c.decodeIfPresent(Bool.self, forKey: .autoReconnect) ?? d.autoReconnect
+        playLatch = try c.decodeIfPresent(Bool.self, forKey: .playLatch) ?? d.playLatch
         playVelocity = try c.decodeIfPresent(Int.self, forKey: .playVelocity) ?? d.playVelocity
         learnedPlay = try c.decodeIfPresent(PlayTrigger.self, forKey: .learnedPlay)
         preventSleepWhilePlaying = try c.decodeIfPresent(Bool.self, forKey: .preventSleepWhilePlaying) ?? d.preventSleepWhilePlaying
@@ -109,4 +113,5 @@ public struct PreferenceStore: @unchecked Sendable {
     public static let settingsKey = "midiSettings.v1"
     public static let lastStateKey = "lastParameterState.v1"
     public static let favoritesKey = "favorites.v1"
+    public static let softwareLFOsKey = "softwareLFOs.v1"
 }

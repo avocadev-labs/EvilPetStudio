@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "EvilPetStudio",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     products: [.executable(name: "EvilPetStudio", targets: ["EvilPetStudio"])],
     targets: [
         .target(name: "EvilPetCore", exclude: ["README.md"]),

@@ -14,3 +14,5 @@ this project without disturbing it.
   separate target so the Swift app and the plug-in build independently.
 - **Boundary:** do not add JUCE or CMake to the Swift app target; keep `EvilPetCore`/`EvilPetStudio`
   pure Swift.
+- **OLED level meter:** the plug-in editor reuses the meter spec in `docs/AUDIO_METER.md` (same pixel
+  rows, scale and ballistics), fed from the plug-in's input bus through a lock-free FIFO.

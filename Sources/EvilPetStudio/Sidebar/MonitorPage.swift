@@ -5,6 +5,7 @@ import SwiftUI
 struct MonitorPage: View {
     @EnvironmentObject private var controller: StudioController
     @State private var hidden: Set<MonitorEntry.Direction> = []
+    @Environment(\.compactChrome) private var compact
 
     private static let timeFormat: DateFormatter = {
         let formatter = DateFormatter()
@@ -42,7 +43,8 @@ struct MonitorPage: View {
             Text("ECHO = the device's MIDI THRU returning a CC the app sent; it is dropped and never re-sent (feedback-loop guard).")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(16)
+        .controlSize(compact ? .small : .regular)
+        .padding(compact ? 10 : 16)
     }
 
     private func color(_ direction: MonitorEntry.Direction) -> Color {

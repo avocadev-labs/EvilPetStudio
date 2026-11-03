@@ -54,6 +54,8 @@ struct ParameterControl: View {
                 }
             }
             .labelsHidden()
+        case .toggle where PanelKey.key(for: id) != nil:
+            KeyStateBadge(key: PanelKey.key(for: id)!)
         case .toggle:
             Toggle(isOn: Binding(get: { ValueCodec.isOn(value) },
                                  set: { controller.setValue(id, ValueCodec.toggleValue($0)) })) {
@@ -95,13 +97,14 @@ struct SurfaceRowView: View {
 struct SectionCard<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased()).font(.system(size: 12, weight: .heavy).italic()).foregroundStyle(Theme.ink.opacity(0.85))
+        VStack(alignment: .leading, spacing: compact ? 6 : 10) {
+            Text(title.uppercased()).font(.system(size: compact ? 10.5 : 12, weight: .heavy).italic()).foregroundStyle(Theme.ink.opacity(0.85))
             content
         }
-        .padding(12)
+        .padding(compact ? 8 : 12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.enclosure.opacity(0.28)))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.enclosureEdge.opacity(0.6), lineWidth: 1))
@@ -111,11 +114,12 @@ struct SectionCard<Content: View>: View {
 /// Every MIDI-controllable parameter, organised by section, primary and SHIFT side by side.
 struct SurfacePage: View {
     @EnvironmentObject private var controller: StudioController
-    private let columns = [GridItem(.adaptive(minimum: 440), spacing: 14, alignment: .top)]
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
+        let spacing: CGFloat = compact ? 8 : 14
         ScrollView {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 440), spacing: spacing, alignment: .top)], alignment: .leading, spacing: spacing) {
                 ForEach(SurfaceLayout.sections) { section in
                     SectionCard(title: section.title) {
                         ForEach(section.rows) { SurfaceRowView(row: $0) }
@@ -126,7 +130,8 @@ struct SurfacePage: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(compact ? 10 : 16)
+            .controlSize(compact ? .small : .regular)
         }
     }
 }
@@ -134,15 +139,18 @@ struct SurfacePage: View {
 /// User-pinned controls for one-glance access.
 struct FavoritesPage: View {
     @EnvironmentObject private var controller: StudioController
-    private let columns = [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)]
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
+        let spacing: CGFloat = compact ? 8 : 14
         ScrollView {
             if controller.favorites.isEmpty {
                 Text("No favorites yet. Click the ☆ next to any control on the Control Surface to pin it here.")
-                    .foregroundStyle(.secondary).padding(40)
+                    .foregroundStyle(.secondary).padding(compact ? 24 : 40)
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+            // Three cards across in the popover, two or more in the window.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 210 : 300), spacing: spacing, alignment: .top)],
+                      alignment: .leading, spacing: spacing) {
                 ForEach(controller.favorites, id: \.self) { id in
                     SectionCard(title: ParameterRegistry.definition(id).group.rawValue) {
                         ParameterControl(id: id)
@@ -152,10 +160,12 @@ struct FavoritesPage: View {
                         }
                         .buttonStyle(.borderless)
                         .font(.caption)
+                        .controlSize(compact ? .mini : .regular)
                     }
                 }
             }
-            .padding(16)
+            .padding(compact ? 10 : 16)
+            .controlSize(compact ? .small : .regular)
         }
     }
 }

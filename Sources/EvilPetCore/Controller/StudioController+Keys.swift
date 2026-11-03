@@ -19,6 +19,9 @@ extension StudioController {
             guard pressed else { return }
             setPlay(keyState(.play).toggledTarget)
         } else {
+            // Momentary: a repeated press or release with no change sends nothing (as before
+            // 30fe963), so one click is exactly one PLAY and one STOP.
+            guard pressed != playHeld else { return }
             setPlay(pressed)
         }
     }
@@ -48,17 +51,58 @@ extension StudioController {
         engine.sendNow(sequence)
     }
 
-    /// RECORD key: CC69, > 63 = on (the device transmits 127 / 0 — no inversion). A click sets the
-    /// opposite of the best-known state, so a hardware-side change is never blindly re-inverted.
-    public func toggleRecord() {
-        setValue(.recordEnable, ValueCodec.toggleValue(keyState(.record).toggledTarget))
-    }
+    /// RECORD key: CC69, > 63 = on. A click sends the absolute opposite of the best-known state.
+    public func toggleRecord() { sendLevel(.recordEnable, keyState(.record).toggledTarget) }
 
     /// BYPASS key: CC59, confirmed in the fw 1.63 CC map. Always available (> 63 = on).
     public var bypassAvailable: Bool { true }
 
-    public func toggleBypass() {
-        setValue(.bypassEnable, ValueCodec.toggleValue(keyState(.bypass).toggledTarget))
+    public func toggleBypass() { sendLevel(.bypassEnable, keyState(.bypass).toggledTarget) }
+
+    /// One click on a level-CC key from anywhere in the UI (keycap, Control Surface, settings).
+    /// PLAY behaves like its latched key here, whatever the keycap mode.
+    public func activate(_ key: PanelKey) {
+        switch key {
+        case .play: setPlay(keyState(.play).toggledTarget)
+        case .record: toggleRecord()
+        case .bypass: toggleBypass()
+        default: break
+        }
+    }
+
+    /// Sends an explicit ON or OFF for a level-CC key, regardless of what the app believes.
+    public func send(_ key: PanelKey, on: Bool) {
+        switch key {
+        case .play: setPlay(on)
+        case .record: sendLevel(.recordEnable, on)
+        case .bypass: sendLevel(.bypassEnable, on)
+        default: break
+        }
+    }
+
+    /// The user reports what the hardware shows. Nothing is sent and nothing becomes CONFIRMED.
+    public func align(_ key: PanelKey, on: Bool) {
+        guard let id = key.parameter else { return }
+        keyStates.align(id, on)
+    }
+
+    /// Resync: the EVIL PET cannot be queried (no state dump, no SysEx, no request CC), so this
+    /// forgets every assumption about PLAY / RECORD / BYPASS and sends nothing.
+    public func resyncKeyStates() {
+        keyStates.reset()
+        log(.ignored, "Resync: PLAY / RECORD / BYPASS set to UNKNOWN (the device cannot be queried; nothing sent)")
+    }
+
+    /// Transmits a level-CC key's absolute value. Unlike `setValue`, never skipped as unchanged:
+    /// the app's own copy of these values says nothing about the hardware.
+    private func sendLevel(_ id: ParameterID, _ on: Bool) {
+        let value = ValueCodec.toggleValue(on)
+        state.applyLocal(id, value)
+        keyStates.request(id, on)
+        lastTouched = (id, .app)
+        let cc = ParameterRegistry.definition(id).cc
+        engine.invalidate(channel: settings.wireChannel, controller: cc)
+        engine.sendCC(channel: settings.wireChannel, controller: cc, value: value)
     }
 
     /// Rotates the encoder: moves the Program Change target without sending.

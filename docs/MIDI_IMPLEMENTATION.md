@@ -84,22 +84,28 @@ still add on top. When CCs stop and the knob is moved, the knob takes over again
 therefore tracks each value's origin as *unknown*, *sent by app* or *from device knob*. It
 never claims to know the device's full state.
 
-## Panel key state (audited 2026-10-28)
+## Panel key state (audited 2026-10-28, state manager rebuilt the same day)
 
-| Key | Behaviour | MIDI | Device feedback |
-|---|---|---|---|
-| PLAY | level CC, > 63 = on | CC58 (+ Continue / note 60 / Stop) | Transmitted on preset load; physical press unverified |
-| RECORD | level CC, > 63 = on | CC69 | Transmitted on preset load (127 / 0, no inversion) |
-| BYPASS | level CC, > 63 = on | CC59 | None observed |
-| SHIFT | editor latch OR keyboard Shift held | none | Device SHIFT LED not driven |
-| CLEAR/UP · INIT | command | none (app sends default CCs) | — |
-| RANDOM · R.MOD | command | none (app sends random CCs) | — |
-| LFO ASSIGN · EXPR | opens the software LFO panel | none | — |
-| LFO SELECT | cycles the app's LFO target (CC76–78 / 81–83) | none | — |
+| Key | Kind | MIDI out (app) | Device transmits | Can the app confirm it? |
+|---|---|---|---|---|
+| PLAY | hardware state (level CC, > 63 = on) | CC58 + Continue / note 60 / Stop | CC58 0 / 127 on physical presses (capture 19:17) and on preset load | Yes, after a press on the device; never after an app send |
+| RECORD | hardware state (level CC) | CC69 | CC69 127 / 0 on preset load; physical press not yet captured | Only via preset load until a press is captured |
+| BYPASS | hardware state (level CC) | CC59 | CC59 0 / 127 on physical presses (capture 19:18) | Yes, after a press on the device |
+| SHIFT | editor-only latch / keyboard Shift | none | nothing | No: the device SHIFT LED is never driven |
+| CLEAR/UP · INIT | hold = delete sample (PET only); SHIFT + hold = clear all software LFO assignments; right-click INIT | none (INIT: default CCs, sound params only) | — | n/a |
+| RANDOM · R.MOD | momentary editor action | random CCs (sound params only) | — | n/a |
+| LFO ASSIGN · EXPR | editor panel | none | — | n/a |
+| LFO SELECT | editor selector | none | — | n/a |
 
-**The device does not acknowledge remote changes.** Verified on hardware: sending CC59 = 127, 0,
-0, 127, 127, 0 returned exactly one CC59 per send (the THRU echo) and nothing else. So the app
-shows a sent state as *inferred* (dim LED, "sent"). Only a value the device transmits itself
-counts as *confirmed* (bright LED, "✓"). Until either happens the key reads *unknown* ("?").
-A click always sends the absolute opposite of the best-known state (`KeyStateTracker`). Software
-LFOs never target these keys (toggles are excluded from modulation destinations).
+**No query exists.** No state dump, no SysEx, no request CC (fw 1.63 disassembly). The device does
+not acknowledge a received CC: sending CC59 returned only its THRU echo. So a state the app sent is
+INFERRED (amber) until the device itself reports it (green / grey). THRU echoes are filtered by the
+echo window and never count as reports.
+
+**State manager** (`KeyStateTracker`): per key it keeps the requested state (app sends), the reported
+state (device transmissions) and an aligned state (the user says what the hardware shows; sends
+nothing). The newest wins; only a report is CONFIRMED. `KeyFeedbackPolarity` is the single place that
+maps a device value to ON. Every UI path (keycap, Control Surface switch, settings Bypass, menu bar)
+reads and acts through it, and the three keys are never restored from the saved parameter state at
+launch. A click sends the absolute opposite of the best-known state (unknown → ON). **Resync** resets
+the three keys to UNKNOWN and sends nothing. Software LFOs, RANDOM and INIT never address these keys.

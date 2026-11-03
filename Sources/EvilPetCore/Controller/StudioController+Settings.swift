@@ -32,7 +32,7 @@ extension StudioController {
             let current = ValueCodec.band(for: state.value(id), in: bands).index
             setValue(id, bands[(current + 1) % bands.count].sendValue)
         case .midiToggle(let id):
-            setValue(id, ValueCodec.isOn(state.value(id)) ? 0 : 127)
+            if let key = PanelKey.key(for: id) { activate(key) } else { setValue(id, ValueCodec.isOn(state.value(id)) ? 0 : 127) }
         case .midiValue, .hardwareOnly:
             break
         }

@@ -4,21 +4,25 @@ import SwiftUI
 /// Connection settings, bring-up tests, statistics and the virtual device.
 struct SetupPage: View {
     @EnvironmentObject private var controller: StudioController
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: compact ? 8 : 14) {
                 SectionCard(title: "Connection") { connection }
                 SectionCard(title: "Bring-up tests") { tests }
                 SectionCard(title: "Timing & feedback-loop guard") { timing }
                 SectionCard(title: "Statistics") { statistics }
+                SectionCard(title: "Audio input meter (OLED)") { AudioMeterSettingsView() }
                 if controller.settings.useVirtualDevice {
                     SectionCard(title: "Virtual EVIL PET") { VirtualDevicePanel() }
                 }
                 SectionCard(title: "Hardware checklist") { checklist }
             }
-            .padding(16)
+            .padding(compact ? 10 : 16)
             .frame(maxWidth: 900, alignment: .leading)
+            .controlSize(compact ? .small : .regular)
+            .font(compact ? .callout : .body)
         }
     }
 
@@ -84,11 +88,11 @@ struct SetupPage: View {
     private var timing: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("CC throttle: \(Int(controller.settings.throttleMilliseconds)) ms per controller").frame(width: 280, alignment: .leading)
+                Text("CC throttle: \(Int(controller.settings.throttleMilliseconds)) ms per controller").frame(width: compact ? 220 : 280, alignment: .leading)
                 Slider(value: $controller.settings.throttleMilliseconds, in: MIDISettings.throttleRange, step: 1)
             }
             HStack {
-                Text("Echo window: \(Int(controller.settings.echoWindowMilliseconds)) ms").frame(width: 280, alignment: .leading)
+                Text("Echo window: \(Int(controller.settings.echoWindowMilliseconds)) ms").frame(width: compact ? 220 : 280, alignment: .leading)
                 Slider(value: $controller.settings.echoWindowMilliseconds, in: MIDISettings.echoWindowRange, step: 10)
             }
             Text("Incoming CCs identical to one the app sent within the echo window are THRU echoes and are dropped. Received CCs are never re-transmitted.")
@@ -142,7 +146,7 @@ private struct VirtualDevicePanel: View {
                         Text(ParameterRegistry.definition($0).name).tag($0)
                     }
                 }
-                .frame(width: 240)
+                .frame(maxWidth: 240)
                 Slider(value: $value, in: 0...127, step: 1)
                 Button("Turn hardware knob") { controller.virtualEvilPet.turnKnob(parameter, to: UInt8(value)) }
             }

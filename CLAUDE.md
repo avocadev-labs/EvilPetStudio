@@ -21,3 +21,4 @@ structure, and docs/MIDI_IMPLEMENTATION.md for the verified MIDI facts (manual +
 - Triage for "the PET doesn't respond":
   1. CoreMIDI accepts the sends but no THRU echo returns: check the DIN plug direction. The cable's OUT LED lights no matter where the plug is connected.
   2. The echo returns but nothing changes: the PET's MENU › MIDI › RECEIVE CC is OFF. It is global and persists, and THRU still echoes when it's off. Also check MIDI MODE = MIDI.
+- SD card browser: never write to an `.evl`. Every card write goes through `CardFileService`, which stages the file, refuses to overwrite, and removes `._` sidecars. On FAT, even a plain new file gets one, because macOS stamps com.apple.provenance. FileManager hides `._` files, so use `CardFileService.rawNames` to see what the PET sees. Test card: `hdiutil create -size 200m -fs "MS-DOS FAT32" -volname "EVIL PET" -layout MBRSPUD x.dmg`.

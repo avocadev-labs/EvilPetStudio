@@ -1,11 +1,11 @@
 import AppKit
 
-/// The menu-bar glyph. Uses the user's supplied logo when present, otherwise a drawn
-/// "E" badge placeholder. Drop the real artwork at `Resources/MenuBarIcon.png`
-/// (or .pdf) — any name matching "MenuBarIcon" in the bundle — and it is used verbatim
-/// as a template image that macOS tints for light and dark menu bars.
+/// The menu-bar glyph. Uses the user's supplied logo when present, otherwise the drawn
+/// "E" badge: a white block E on a dark grey rounded square, as in the user's reference.
+/// Supplied artwork at `Resources/MenuBarIcon.png` (or .pdf) is used as a template image that
+/// macOS tints; the drawn badge keeps its own colours, so show it with `.renderingMode(.original)`.
 enum MenuBarIcon {
-    /// The icon as a template `NSImage` at `size` points square.
+    /// The icon at `size` points square: template when supplied, full colour when drawn.
     static func image(size: CGFloat = 16) -> NSImage {
         if let supplied = bundled() {
             supplied.isTemplate = true
@@ -14,6 +14,9 @@ enum MenuBarIcon {
         }
         return drawnBadge(size: size)
     }
+
+    /// True when the user's own artwork is bundled (shown as a tinted template).
+    static var isSupplied: Bool { bundled() != nil }
 
     private static func bundled() -> NSImage? {
         for ext in ["pdf", "png", "tiff"] {
@@ -25,19 +28,19 @@ enum MenuBarIcon {
         return nil
     }
 
-    /// A solid rounded-square badge with a geometric block "E" knocked out; template so it adapts
-    /// to light and dark menu bars. Proportions follow the user's reference artwork.
+    /// Dark grey rounded-square badge with a white geometric block "E". Not a template: a template
+    /// can only be one colour, which turned the badge white and the E into a dark hole.
+    /// Proportions follow the user's reference artwork.
     private static func drawnBadge(size: CGFloat) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             let body = rect.insetBy(dx: 1, dy: 1)
-            NSColor.black.setFill()
+            NSColor(white: 0.17, alpha: 1).setFill()
             NSBezierPath(roundedRect: body, xRadius: size * 0.22, yRadius: size * 0.22).fill()
-
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSColor.white.setFill()
             blockE(in: letterFrame(in: rect)).fill()
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = false
         return image
     }
 

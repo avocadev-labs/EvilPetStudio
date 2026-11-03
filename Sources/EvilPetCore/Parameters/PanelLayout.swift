@@ -7,6 +7,11 @@ public enum LFOSelection: Int, CaseIterable, Codable, Sendable {
     public var type: ParameterID { [ParameterID.lfo1Type, .lfo2Type, .lfo3Type][rawValue - 1] }
 
     public var next: LFOSelection { LFOSelection(rawValue: rawValue % 3 + 1) ?? .lfo1 }
+
+    /// The LFO whose SPEED or TYPE parameter `id` is, if any.
+    public static func owner(of id: ParameterID) -> LFOSelection? {
+        allCases.first { $0.speed == id || $0.type == id }
+    }
 }
 
 /// One physical knob: its primary parameter and its SHIFT (secondary, "/…*") parameter.
@@ -60,6 +65,8 @@ public enum PanelLayout {
     ]
 
     public static let allKnobs = topRow + bottomRow
+    /// The LFO SPEED / type knob, whose parameters follow the selected LFO.
+    public static let lfoSpeedSlotID = 18
 
     /// Bottom-row knob ids followed by a printed section divider on the panel.
     public static let dividerAfter: Set<Int> = [14, 15, 17]
@@ -69,5 +76,18 @@ public enum PanelLayout {
         Set(allKnobs.flatMap { slot in
             LFOSelection.allCases.flatMap { [slot.parameter(shift: false, lfo: $0), slot.parameter(shift: true, lfo: $0)] }
         })
+    }
+
+    /// Sorts parameters in panel order: knobs left to right, top row first, a knob's primary before
+    /// its SHIFT parameter. Parameters on no knob keep their relative order at the end.
+    public static func sortedByKnob<T>(_ items: [T], by parameter: (T) -> ParameterID) -> [T] {
+        let rank = Dictionary(allKnobs.enumerated().flatMap { offset, slot in
+            LFOSelection.allCases.flatMap { lfo in
+                [(slot.parameter(shift: false, lfo: lfo), offset * 2), (slot.parameter(shift: true, lfo: lfo), offset * 2 + 1)]
+            }
+        }, uniquingKeysWith: { first, _ in first })
+        return items.enumerated()
+            .sorted { (rank[parameter($0.element)] ?? .max, $0.offset) < (rank[parameter($1.element)] ?? .max, $1.offset) }
+            .map(\.element)
     }
 }

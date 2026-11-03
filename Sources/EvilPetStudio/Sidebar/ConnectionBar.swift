@@ -1,35 +1,62 @@
 import EvilPetCore
 import SwiftUI
 
-/// Always-visible strip: ports, channel, activity LEDs and identify status.
-struct ConnectionBar: View {
+/// MIDI tab header: connection, channel, device status and diagnostics. Lives only in the MIDI tab;
+/// connection and reconnection keep running in the background whichever tab is open.
+struct MIDIConnectionPanel: View {
     @EnvironmentObject private var controller: StudioController
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
-        HStack(spacing: 14) {
-            Button("MIDI Diagnostics") { openWindow(id: DiagnosticsWindow.id) }
-            PortPicker(title: "Out", endpoints: controller.destinations,
-                       selected: controller.connectedOutputID) { controller.selectOutput($0) }
-            PortPicker(title: "In", endpoints: controller.sources,
-                       selected: controller.connectedInputID) { controller.selectInput($0) }
-            Stepper(value: $controller.settings.channel, in: MIDISettings.channelRange) {
-                Text("Ch \(controller.settings.channel)").monospacedDigit()
+        HStack(alignment: .top, spacing: compact ? 8 : 12) {
+            section("MIDI Connection") {
+                PortPicker(title: "Out", endpoints: controller.destinations,
+                           selected: controller.connectedOutputID) { controller.selectOutput($0) }
+                PortPicker(title: "In", endpoints: controller.sources,
+                           selected: controller.connectedInputID) { controller.selectInput($0) }
+                HStack(spacing: 6) {
+                    Button { controller.refreshEndpoints() } label: { Label("Rescan", systemImage: "arrow.clockwise") }
+                        .help("Rescan MIDI ports")
+                    Button { openWindow(id: DiagnosticsWindow.id) } label: { Label("Diagnostics", systemImage: "macwindow") }
+                        .help("Open the separate MIDI Diagnostics window")
+                    if controller.settings.useVirtualDevice {
+                        Text("VIRTUAL").font(.caption.bold()).padding(3)
+                            .background(.purple.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
+                            .help("Virtual EVIL PET (no hardware)")
+                    }
+                }
             }
-            .fixedSize()
-            .help("EVIL PET MIDI CHANNEL. Must match the device's MIDI menu (or set the device to ANY).")
-            ActivityLights()
-            IdentifyStatusView()
-            Spacer()
-            if controller.settings.useVirtualDevice {
-                Text("VIRTUAL DEVICE").font(.caption.bold()).padding(4)
-                    .background(.purple.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
+            .frame(maxWidth: 300)
+            section("Channel") {
+                Stepper(value: $controller.settings.channel, in: MIDISettings.channelRange) {
+                    Text("Ch \(controller.settings.channel)").monospacedDigit()
+                }
+                .fixedSize()
+                .help("EVIL PET MIDI CHANNEL. Must match the device's MIDI menu (or set the device to ANY).")
             }
-            Button { controller.refreshEndpoints() } label: { Image(systemName: "arrow.clockwise") }
-                .help("Rescan MIDI ports")
+            .fixedSize(horizontal: true, vertical: false)
+            section("Device Status") {
+                PresenceView(compact: compact)
+                HStack(spacing: 12) {
+                    ActivityLights()
+                    IdentifyStatusView()
+                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .controlSize(compact ? .small : .regular)
+        .padding(.horizontal, compact ? 10 : 14)
+        .padding(.vertical, compact ? 8 : 10)
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: compact ? 6 : 8) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -48,7 +75,7 @@ struct PortPicker: View {
                 Text(label(endpoint)).tag(endpoint.uniqueID)
             }
         }
-        .frame(width: 230)
+        .frame(minWidth: 150, maxWidth: 260)
     }
 
     private func label(_ endpoint: MIDIEndpointInfo) -> String {
@@ -94,7 +121,8 @@ struct IdentifyStatusView: View {
         case .listening:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Turn a knob on the EVIL PET…").font(.caption)
+                Text("Turn a knob…").font(.caption).lineLimit(1)
+                    .help("Turn any knob on the EVIL PET")
                 Button("Cancel") { controller.cancelIdentify() }
             }
         case .timedOut:

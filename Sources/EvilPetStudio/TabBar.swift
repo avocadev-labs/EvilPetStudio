@@ -12,6 +12,9 @@ enum Page: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Single-key shortcut (Q W E T Y; Capabilities has none), handled by `WindowActivationMonitor`.
+    var shortcutLetter: String? { EditorShortcut.tabLetters[Self.allCases.firstIndex(of: self)!] }
+
     var symbol: String {
         switch self {
         case .panel: return "slider.horizontal.below.square.filled.and.square"
@@ -24,9 +27,20 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
-/// Compact horizontal tab strip.
-struct TabBar: View {
+/// Compact chrome for the EVLPT popover: smaller tab labels, shortcut letters only in tooltips.
+private struct CompactChromeKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var compactChrome: Bool {
+        get { self[CompactChromeKey.self] }
+        set { self[CompactChromeKey.self] = newValue }
+    }
+}
+
+/// Compact horizontal tab strip, with an optional trailing accessory (hidden when it does not fit).
+struct TabBar<Accessory: View>: View {
     @Binding var selection: Page
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         HStack(spacing: 2) {
@@ -34,6 +48,7 @@ struct TabBar: View {
                 TabButton(page: page, isSelected: page == selection) { selection = page }
             }
             Spacer(minLength: 0)
+            ViewThatFits { accessory; EmptyView() }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
@@ -46,13 +61,25 @@ private struct TabButton: View {
     let isSelected: Bool
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
         Button(action: action) {
-            Label(page.rawValue, systemImage: page.symbol)
-                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                .padding(.horizontal, 10)
+            HStack(spacing: 5) {
+                Label(page.rawValue, systemImage: page.symbol)
+                    .font(.system(size: compact ? 10.5 : 12, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                if !compact, let letter = page.shortcutLetter {
+                    Text(letter)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Color.secondary.opacity(0.7))
+                        .padding(.horizontal, 3)
+                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.35), lineWidth: 0.5))
+                }
+            }
+                .padding(.horizontal, compact ? 6 : 10)
                 .padding(.vertical, 4)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
@@ -63,6 +90,7 @@ private struct TabButton: View {
         .buttonStyle(.plain)
         .focusEffectDisabled()
         .onHover { hovering = $0 }
+        .help(page.shortcutLetter.map { "\(page.rawValue) — press \($0)" } ?? page.rawValue)
     }
 }
 
@@ -75,16 +103,20 @@ struct MIDIPage: View {
     }
 
     @State private var section: Section = .monitor
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
         VStack(spacing: 0) {
+            MIDIConnectionPanel()
+            Divider()
             Picker("", selection: $section) {
                 ForEach(Section.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-            .padding(.vertical, 8)
+            .controlSize(compact ? .small : .regular)
+            .padding(.vertical, compact ? 5 : 8)
             Divider()
             KeepAliveStack(selection: section) { item in
                 switch item {
@@ -99,16 +131,22 @@ struct MIDIPage: View {
 /// Settings tab: connection/timing setup plus an entry to the device's own settings menu.
 struct SettingsPage: View {
     @EnvironmentObject private var controller: StudioController
+    @Environment(\.compactChrome) private var compact
 
     var body: some View {
+        let inset: CGFloat = compact ? 10 : 16
         VStack(spacing: 0) {
             HStack {
                 Spacer()
                 Button("Device Settings Menu…") { controller.openSettings() }
                     .help("The EVIL PET's own SETTINGS menu, navigated as on the hardware.")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
+            .controlSize(compact ? .small : .regular)
+            .padding(.horizontal, inset)
+            .padding(.top, compact ? 6 : 10)
+            GroupBox { CardSettingsView().padding(compact ? 2 : 6) }
+                .padding(.horizontal, inset)
+                .padding(.top, compact ? 6 : 8)
             SetupPage()
         }
     }

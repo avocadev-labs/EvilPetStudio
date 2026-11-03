@@ -18,6 +18,7 @@ struct EndlessEncoderView: View {
     @State private var dragMoved = false
     @State private var pressed = false
     @State private var hovering = false
+    @Environment(\.panelPalette) private var palette
 
     /// Points of vertical drag per step.
     private let pointsPerStep: Double = 9
@@ -60,7 +61,7 @@ struct EndlessEncoderView: View {
         ZStack {
             // Ridged metal bezel around the edge.
             Circle()
-                .fill(RadialGradient(colors: [Color(white: 0.30), Color(white: 0.12)],
+                .fill(RadialGradient(colors: [palette.grip(0.30), palette.grip(0.12)],
                                      center: .center, startRadius: diameter * 0.30, endRadius: diameter * 0.52))
                 .overlay(Knurl(count: 72).stroke(Color.white.opacity(0.10), lineWidth: 0.8))
                 .overlay(Circle().strokeBorder(Color.black.opacity(0.5), lineWidth: 1))
@@ -70,8 +71,8 @@ struct EndlessEncoderView: View {
             // Brushed aluminium cap: circular grain plus a soft directional highlight.
             Circle()
                 .fill(AngularGradient(gradient: Gradient(colors: [
-                    Color(white: 0.92), Color(white: 0.66), Color(white: 0.84),
-                    Color(white: 0.60), Color(white: 0.90), Color(white: 0.66), Color(white: 0.92),
+                    palette.metal(0.92), palette.metal(0.66), palette.metal(0.84),
+                    palette.metal(0.60), palette.metal(0.90), palette.metal(0.66), palette.metal(0.92),
                 ]), center: .center))
                 .overlay(
                     Circle().fill(RadialGradient(
@@ -84,7 +85,7 @@ struct EndlessEncoderView: View {
                 .shadow(color: .black.opacity(0.25), radius: 1, x: 0, y: 1)
         }
         .overlay {
-            Circle().stroke(Theme.ink.opacity(hovering ? 0.30 : 0), lineWidth: 2)
+            Circle().stroke(palette.ink.opacity(hovering ? 0.30 : 0), lineWidth: 2)
                 .frame(width: diameter + 10, height: diameter + 10)
                 .animation(.easeOut(duration: 0.12), value: hovering)
                 .allowsHitTesting(false)

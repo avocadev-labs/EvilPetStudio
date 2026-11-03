@@ -96,7 +96,7 @@ public enum CapabilityMatrix {
         row("Settings", "Anti-aliasing", .hardware, "Menu only."),
         row("Settings", "Display (screensaver, timeout, contrast…)", .hardware, "Menu only."),
         row("Settings", "Expression pedal morph setup", .hardware, "SHIFT+LFO ASSIGN menu. Driving the morph is CC1."),
-        row("Settings", "To defaults / INIT preset", .software, "The app's INIT sends neutral default CCs (with undo). The device's own INIT is menu / SHIFT+CLEAR."),
+        row("Settings", "To defaults / INIT preset", .software, "The app's INIT sends neutral default CCs (with undo). The editor's INIT is on CLEAR's right-click menu."),
     ]
 
     private static let presets: [Capability] = [
@@ -105,7 +105,7 @@ public enum CapabilityMatrix {
         row("Presets", "Load / save WAV buffers", .hardware, "Device or SD card; audio cannot travel over MIDI."),
         row("Presets", "Read current device state", .hardware, "No state dump or SysEx. The app only knows what it sent or saw from knob moves."),
         row("Presets", "Computer-side parameter snapshots", .software, "The app stores and re-sends the CC state (snapshots, not .evl files)."),
-        row("Presets", "Clear buffer (CLEAR)", .hardware, "No MIDI equivalent."),
+        row("Presets", "Delete sample (hold CLEAR)", .hardware, "No MIDI equivalent."),
         row("Presets", "Random knobs (RANDOM)", .software, "The app can randomise and send CCs itself."),
     ]
 
