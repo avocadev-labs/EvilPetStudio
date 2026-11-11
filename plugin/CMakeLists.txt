@@ -64,6 +64,17 @@ target_link_libraries(EvilPetStudio
     PRIVATE juce::juce_audio_utils juce::juce_osc
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
+# Offscreen render of the panel for visual checks against the app (tools/PanelSnapshot.cpp).
+set(PANEL_SOURCES ${GUI_SOURCES})
+list(FILTER PANEL_SOURCES EXCLUDE REGEX "PluginEditor\\.cpp$")
+juce_add_console_app(PanelSnapshot PRODUCT_NAME "PanelSnapshot")
+target_sources(PanelSnapshot PRIVATE ${PANEL_SOURCES} tools/PanelSnapshot.cpp)
+target_include_directories(PanelSnapshot PRIVATE Source)
+target_compile_definitions(PanelSnapshot PRIVATE ${COMMON_DEFINITIONS})
+target_link_libraries(PanelSnapshot
+    PRIVATE juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # Unit tests: protocol decoding and parameter mapping, no GUI, no MIDI ports.
 juce_add_console_app(EvilPetPluginTests PRODUCT_NAME "EvilPetPluginTests")
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
