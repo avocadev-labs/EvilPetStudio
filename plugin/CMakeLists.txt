@@ -1,0 +1,75 @@
+cmake_minimum_required(VERSION 3.22)
+
+# Apple Silicon only, native build. Must be set before project().
+set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "" FORCE)
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "" FORCE)
+
+project(EvilPetStudioVST3 VERSION 0.2.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+# JUCE location: pass -DJUCE_DIR=/path/to/JUCE to override.
+set(JUCE_DIR "$ENV{HOME}/Developer/JUCE" CACHE PATH "Path to the JUCE framework")
+if(NOT EXISTS "${JUCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "JUCE not found at ${JUCE_DIR}. Pass -DJUCE_DIR=<path>.")
+endif()
+add_subdirectory("${JUCE_DIR}" JUCE EXCLUDE_FROM_ALL)
+
+# GUI-free sources shared by the plug-in and the tests.
+set(CORE_SOURCES
+    Source/Plugin/ParameterMapping.cpp
+    Source/Plugin/LocalPanel.cpp
+    Source/Plugin/DirectMidiOutput.cpp
+    Source/Link/LinkDecoder.cpp
+    Source/Link/LinkClient.cpp)
+
+file(GLOB GUI_SOURCES CONFIGURE_DEPENDS Source/Gui/*.cpp)
+
+set(COMMON_DEFINITIONS
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_REPORT_APP_USAGE=0)
+
+# Parameter ids and the bundle id are unchanged from 0.1.0 so existing Live sets keep their values.
+juce_add_plugin(EvilPetStudio
+    PRODUCT_NAME "Evil Pet Studio"
+    COMPANY_NAME "Avocado Studio"
+    BUNDLE_ID "studio.evilpet.vst3"
+    PLUGIN_MANUFACTURER_CODE Avcd
+    PLUGIN_CODE Evpt
+    FORMATS VST3
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    VST3_CATEGORIES Fx Tools
+    COPY_PLUGIN_AFTER_BUILD TRUE)
+
+target_sources(EvilPetStudio PRIVATE
+    ${CORE_SOURCES}
+    ${GUI_SOURCES}
+    Source/Plugin/PluginProcessor.cpp)
+target_include_directories(EvilPetStudio PRIVATE Source)
+target_compile_definitions(EvilPetStudio PUBLIC ${COMMON_DEFINITIONS})
+target_link_libraries(EvilPetStudio
+    PRIVATE juce::juce_audio_utils juce::juce_osc
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# Unit tests: protocol decoding and parameter mapping, no GUI, no MIDI ports.
+juce_add_console_app(EvilPetPluginTests PRODUCT_NAME "EvilPetPluginTests")
+file(GLOB TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
+target_sources(EvilPetPluginTests PRIVATE ${CORE_SOURCES} ${TEST_SOURCES})
+target_include_directories(EvilPetPluginTests PRIVATE Source)
+target_compile_definitions(EvilPetPluginTests PRIVATE ${COMMON_DEFINITIONS} JUCE_UNIT_TESTS=1)
+target_link_libraries(EvilPetPluginTests
+    PRIVATE juce::juce_audio_devices juce::juce_osc
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
