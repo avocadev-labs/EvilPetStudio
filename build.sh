@@ -32,7 +32,7 @@ echo "built EvilPetCore ($CONFIG)"
 
 swiftc "${COMMON[@]}" "${OPT[@]}" -I build/$CONFIG -L build/$CONFIG -lEvilPetCore \
   -module-name EvilPetStudio \
-  -framework AppKit -framework SwiftUI -framework CoreMIDI -framework DiskArbitration -framework AVFoundation -framework CoreServices -framework AudioToolbox -framework CoreAudio -framework Accelerate \
+  -framework AppKit -framework SwiftUI -framework CoreMIDI -framework Network -framework DiskArbitration -framework AVFoundation -framework CoreServices -framework AudioToolbox -framework CoreAudio -framework Accelerate \
   $(find Sources/EvilPetStudio -name '*.swift' | sort) -o build/$CONFIG/EvilPetStudio
 
 APP="build/EVIL PET Studio.app"

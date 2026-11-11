@@ -13,6 +13,13 @@ struct PixelFrame {
 
     mutating func clear(_ x: Int, _ y: Int) { lit.remove(y * Self.width + x) }
 
+    /// 1024 bytes, row-major, MSB first: the EVIL PET Link `/evp/oled` blob.
+    var packed: Data {
+        var bytes = [UInt8](repeating: 0, count: Self.width * Self.height / 8)
+        for index in lit { bytes[index >> 3] |= 0x80 >> UInt8(index & 7) }
+        return Data(bytes)
+    }
+
     mutating func hLine(_ x0: Int, _ x1: Int, _ y: Int) { for x in min(x0, x1)...max(x0, x1) { set(x, y) } }
     mutating func vLine(_ x: Int, _ y0: Int, _ y1: Int) { for y in min(y0, y1)...max(y0, y1) { set(x, y) } }
 

@@ -5,10 +5,10 @@
 /// The Swift side is Sources/EvilPetCore/Link/LinkProtocol.swift; keep the two in step.
 namespace evp::link {
 
-inline constexpr int appPort = 47490;
+inline constexpr int appPort = 47600;
 /// Each plug-in instance listens on the first free port of this range.
-inline constexpr int firstInstancePort = 47491;
-inline constexpr int lastInstancePort = 47522;
+inline constexpr int firstInstancePort = 47601;
+inline constexpr int lastInstancePort = 47632;
 /// The plug-in re-subscribes every second; the app drops a subscriber after `leaseSeconds`.
 inline constexpr int discoverIntervalMs = 1000;
 /// The plug-in counts the app as gone after this long without a hello.

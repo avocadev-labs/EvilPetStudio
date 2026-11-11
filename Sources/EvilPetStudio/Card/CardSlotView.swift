@@ -16,7 +16,7 @@ struct CardSlotView: View {
                 slot(inserted: monitor.card != nil)
                 LEDView(color: ledColor(resolution), level: monitor.card == nil && !choosing(resolution) ? 0.15 : 1, size: LEDSize.card)
             }
-            Text(title(resolution))
+            Text(Self.title(resolution))
                 .font(.system(size: 7, weight: .heavy).italic())
                 .foregroundStyle(palette.ink.opacity(monitor.card == nil ? 0.55 : 0.9))
             if let card = monitor.card {
@@ -48,7 +48,7 @@ struct CardSlotView: View {
         return false
     }
 
-    private func title(_ resolution: CardResolution) -> String {
+    static func title(_ resolution: CardResolution) -> String {
         switch resolution {
         case .associated: return "CARD CONNECTED"
         case .choose: return "CHOOSE CARD"

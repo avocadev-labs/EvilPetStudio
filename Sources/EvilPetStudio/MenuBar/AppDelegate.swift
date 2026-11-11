@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     /// The compact editor popover; created once so its tab and scroll state survive closing.
     private var popover: NSPopover?
+    /// EVIL PET Link: Evil Pet Studio VST3 instances mirror and drive this app's panel.
+    private var link: LinkServer?
     /// SwiftUI's `openWindow` for the editor scene, registered by `StudioCommands`.
     private static var openEditorWindow: (() -> Void)?
 
@@ -31,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installStatusItem()
         _ = CardMonitor.shared  // EVILPET card detection runs from launch, with or without the editor
         _ = CardSyncModel.shared  // CLOUDY.WAV previews (never writes) when the card is inserted
+        link = LinkServer(controller: controller) { [weak self] in self?.showEditor() }
+        link?.start()
         cancellable = controller.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] in MainActor.assumeIsolated { self?.updateSleepAssertion() } }
@@ -137,7 +141,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing the editor window must not quit the app: the menu-bar utility keeps running.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    func applicationWillTerminate(_ notification: Notification) { releaseSleepAssertion() }
+    func applicationWillTerminate(_ notification: Notification) {
+        link?.stop()
+        releaseSleepAssertion()
+    }
 
     /// Holds or releases the no-idle-sleep assertion to match the current setting and state.
     @MainActor

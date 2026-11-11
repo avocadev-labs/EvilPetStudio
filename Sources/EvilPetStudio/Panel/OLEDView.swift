@@ -6,6 +6,14 @@ import SwiftUI
 enum OLEDMode: String, CaseIterable {
     case editor, waveform, radio
 
+    /// UserDefaults key of the mode the panel shows; EVIL PET Link reads and cycles the same one.
+    static let storageKey = "oledMode"
+
+    /// The mode the panel shows now.
+    static var current: OLEDMode {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(OLEDMode.init(rawValue:)) ?? .editor
+    }
+
     var next: OLEDMode { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % Self.allCases.count] }
 }
 
@@ -21,11 +29,10 @@ struct OLEDView: View {
     static let size = CGSize(width: 272, height: 136)
 
     @EnvironmentObject private var controller: StudioController
-    @AppStorage("oledMode") private var modeName = OLEDMode.editor.rawValue
+    @AppStorage(OLEDMode.storageKey) private var modeName = OLEDMode.editor.rawValue
     @ObservedObject private var meter = AudioInputMeter.shared
 
     private var mode: OLEDMode { OLEDMode(rawValue: modeName) ?? .editor }
-    private var rows: OLEDRows { meter.showMeters ? .withMeters : .full }
 
     var body: some View {
         PixelScreen(frame: frame)
@@ -40,16 +47,7 @@ struct OLEDView: View {
             .help(help)
     }
 
-    private var frame: PixelFrame {
-        var frame: PixelFrame
-        switch mode {
-        case .editor: frame = editorFrame
-        case .waveform: frame = waveformFrame
-        case .radio: frame = radioFrame
-        }
-        if meter.showMeters { OLEDMeterStrip.draw(meter.reading, into: &frame) }
-        return frame
-    }
+    private var frame: PixelFrame { OLEDComposer(controller: controller, mode: mode, meter: meter).frame }
 
     private var help: String {
         let modes = "Click to switch EDIT / WAVE / FM RADIO (editor view; the PET's input source is not available over MIDI). Right-click for the level meters."
@@ -63,80 +61,11 @@ struct OLEDView: View {
         let source = meter.sourceLabel.map { " — \($0)" } ?? ""
         return "\(screen)\nL/R meters (\(meter.measurement.label)\(meter.vuBallistics ? ", VU" : "")): \(meter.status.label)\(source)."
     }
-
-    // MARK: Frames
-
-    private var editorFrame: PixelFrame {
-        var frame = PixelFrame()
-        if let touched = controller.lastTouched {
-            let definition = ParameterRegistry.definition(touched.id)
-            let value = controller.value(touched.id)
-            frame.text(String(definition.name.uppercased().prefix(21)), 1, 1)
-            frame.text(ValueCodec.display(value, for: definition), 1, rows.editorValue, scale: 2, bold: true)
-            frame.frame(1, rows.editorBar, 126, 7)
-            frame.fill(2, rows.editorBar + 1, Int(124 * ValueCodec.normalized(value)), 5)
-            frame.text("CC\(definition.cc)=\(value) \(touched.origin == .hardware ? "KNOB" : "APP")", 1, rows.editorDetail)
-        } else {
-            frame.text("EVIL PET STUDIO", 1, 1)
-            frame.text("TOUCH A KNOB", 1, rows.editorHint)
-            frame.frame(1, rows.editorBar, 126, 7)
-        }
-        footer(&frame)
-        return frame
-    }
-
-    private func footer(_ frame: inout PixelFrame) {
-        var left = "PC \(controller.programIndex + 1)"
-        if let sent = controller.lastSentProgram { left += " L\(sent + 1)" }
-        frame.text(left, 1, rows.footer)
-        if controller.shiftActive { frame.text("SHIFT", 64 - PixelFrame.textWidth("SHIFT") / 2, rows.footer) }
-        let lfo = "LFO\(controller.lfoSelection.rawValue)"
-        frame.text(lfo, 127 - PixelFrame.textWidth(lfo), rows.footer)
-    }
-
-    private var waveformFrame: PixelFrame {
-        var frame = PixelFrame()
-        // No buffer data exists over MIDI: say so instead of drawing a made-up waveform.
-        for (row, line) in ["BUFFER NOT", "AVAILABLE", "OVER MIDI"].enumerated() {
-            frame.text(line, 64 - PixelFrame.textWidth(line) / 2, rows.waveText + row * rows.waveLineStep)
-        }
-        let timeline = rows.waveTimeline
-        frame.hLine(2, 125, timeline.y)
-        frame.vLine(2, timeline.y - 4, timeline.bottom)
-        frame.vLine(125, timeline.y - 4, timeline.bottom)
-        let position = 2 + Int(123 * ValueCodec.normalized(controller.value(.position)))
-        frame.vLine(position, timeline.y - 7, timeline.bottom)
-        frame.text("POS", min(max(position - 8, 5), 104), timeline.y - 15)
-        return frame
-    }
-
-    private var radioFrame: PixelFrame {
-        var frame = PixelFrame()
-        let titleScale = rows.radioTitleScale
-        frame.text("FM RADIO", 64 - PixelFrame.textWidth("FM RADIO", scale: titleScale) / 2, rows.radioTitle, scale: titleScale, bold: titleScale > 1)
-        let origin = controller.origin(.radioTune)
-        let value = controller.value(.radioTune)
-        let known = origin != .unknown
-        let label = known ? "\(RadioTuning.label(value)) MHz" : "--.- MHz"
-        frame.text(label, 64 - PixelFrame.textWidth(label, scale: 2) / 2, rows.radioFrequency, scale: 2, bold: true)
-        // Tuning scale 76–108 MHz: a tick every 2 MHz, long ones at 80 / 90 / 100.
-        let span = RadioTuning.range.upperBound - RadioTuning.range.lowerBound
-        func x(_ mhz: Double) -> Int { 4 + Int(((mhz - RadioTuning.range.lowerBound) / span * 119).rounded()) }
-        for mhz in stride(from: 76.0, through: 108.0, by: 2.0) {
-            let long = Int(mhz) % 10 == 0
-            frame.vLine(x(mhz), rows.radioTicks + (long ? 0 : 3), rows.radioTicks + 7)
-        }
-        if known {
-            frame.triangleUp(x(RadioTuning.megahertz(value)), rows.radioTicks + 10, size: 4)
-            if origin == .app { frame.text("SENT", 127 - PixelFrame.textWidth("SENT"), rows.radioSent) }
-        }
-        return frame
-    }
 }
 
 /// Pixel rows for each screen. `full` is the original layout; `withMeters` packs the same content
 /// into rows 0–48 so `OLEDMeterStrip` has the bottom of the screen.
-private struct OLEDRows {
+struct OLEDRows {
     var editorValue, editorBar, editorDetail, editorHint, footer: Int
     var waveText, waveLineStep: Int
     /// Timeline baseline row and the lowest row its end and position markers reach.

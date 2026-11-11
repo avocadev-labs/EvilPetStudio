@@ -52,6 +52,8 @@ Copying puts files on the card only. The PET sees them once the card is back in 
 | Run the tests | `./test.sh` |
 | List CoreMIDI devices | `swift Tools/midi_scan.swift` |
 | Raw MIDI probe | `swift Tools/midi_probe.swift listen 30` / `send <destID> <ch> <cc> <v…>` |
+| Build + install the VST3, run its tests | `plugin/build.sh --test` |
+| Check the plug-in link (no hardware) | `./build.sh && scripts/e2e_link.sh` |
 
 `build.sh` calls `swiftc` directly because SwiftPM is broken on Command Line Tools-only Macs.
 Open `Package.swift` in Xcode for IDE work.
@@ -65,6 +67,8 @@ Open `Package.swift` in Xcode for IDE work.
 - `docs/MIDI_IMPLEMENTATION.md`: verified MIDI facts, from the manual and the firmware code.
 - `docs/AUDIO_METER.md`: the OLED level meter: pipeline, real-time rules, spec shared with the future plug-in.
 - `docs/reference-panel.jpg`: the visual reference.
+- `Sources/*/Link`: EVIL PET Link, the localhost OSC server the VST3 talks to. See `docs/EVIL_PET_LINK.md`.
+- `plugin/`: the **Evil Pet Studio VST3** (JUCE/CMake, built separately). Linked to this app it is a remote copy of the Panel tab: same values, LEDs and OLED, and every gesture or host automation runs through the app. See `plugin/README.md`.
 
 ## Connecting the hardware
 
