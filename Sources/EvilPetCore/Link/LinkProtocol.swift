@@ -46,6 +46,8 @@ public struct LinkRequest: Equatable, Sendable {
         case loadProgram
         case cycleOLEDMode
         case undo
+        /// RESYNC: forget PLAY / RECORD / BYPASS assumptions; sends nothing.
+        case resyncKeys
         case showEditor
         case leave
     }
@@ -89,6 +91,7 @@ public struct LinkRequest: Equatable, Sendable {
         case ("/evp/load", 0): return .loadProgram
         case ("/evp/oledmode", 0): return .cycleOLEDMode
         case ("/evp/undo", 0): return .undo
+        case ("/evp/resync", 0): return .resyncKeys
         case ("/evp/open", 0): return .showEditor
         case ("/evp/leave", 0): return .leave
         default: return nil

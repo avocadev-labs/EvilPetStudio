@@ -75,6 +75,15 @@ target_link_libraries(PanelSnapshot
     PRIVATE juce::juce_gui_basics
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+# The real LinkClient against a running app (scripts/e2e_link.sh; virtual device only).
+juce_add_console_app(LinkCheck PRODUCT_NAME "LinkCheck")
+target_sources(LinkCheck PRIVATE Source/Link/LinkDecoder.cpp Source/Link/LinkClient.cpp tools/LinkCheck.cpp)
+target_include_directories(LinkCheck PRIVATE Source)
+target_compile_definitions(LinkCheck PRIVATE ${COMMON_DEFINITIONS} JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(LinkCheck
+    PRIVATE juce::juce_gui_basics juce::juce_osc
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # Unit tests: protocol decoding and parameter mapping, no GUI, no MIDI ports.
 juce_add_console_app(EvilPetPluginTests PRODUCT_NAME "EvilPetPluginTests")
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)

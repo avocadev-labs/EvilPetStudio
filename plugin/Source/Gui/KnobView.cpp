@@ -52,7 +52,7 @@ void KnobView::send(int value) {
     if (value == lastSent || state.activeId.isEmpty())
         return;
     lastSent = value;
-    actions.setParameter(state.activeId, value);
+    actions.changeParameter(state.activeId, value);
 }
 
 void KnobView::setHover(bool isHovering) {

@@ -10,7 +10,7 @@ namespace {
 /// Records nothing: the snapshot only draws.
 class NoActions final : public PanelActions {
 public:
-    void setParameter(const juce::String&, int) override {}
+    void changeParameter(const juce::String&, int) override {}
     void resetParameter(const juce::String&) override {}
     void pressKey(PanelKey, bool) override {}
     void pressFunction(FunctionKey, PressKind) override {}
@@ -19,6 +19,7 @@ public:
     void loadProgram() override {}
     void cycleOledMode() override {}
     void undo() override {}
+    void resyncKeys() override {}
     void openApp() override {}
 };
 

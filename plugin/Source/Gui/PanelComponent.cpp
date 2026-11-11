@@ -227,10 +227,14 @@ void PanelComponent::paintCardSlot(juce::Graphics& g) const {
     }
 }
 
+juce::Rectangle<float> PanelComponent::resyncButton() const {
+    return juce::Rectangle<float>(96.0f, 14.0f).withCentre({inset + column / 2.0f, (float) bypass.getBottom() + keySpacing + 6.0f});
+}
+
 void PanelComponent::paintResync(juce::Graphics& g) const {
     const auto& p = palette();
-    const float centreX = inset + column / 2.0f;
-    const float centreY = (float) bypass.getBottom() + keySpacing + 6.0f;
+    const float centreX = resyncButton().getCentreX();
+    const float centreY = resyncButton().getCentreY();
     g.setColour(p.ink.withAlpha(0.75f));
     g.setFont(fonts::plain(9.0f, true));
     g.drawText(juce::String::fromUTF8("\xe2\x9f\xb3  RESYNC"), juce::Rectangle<float>(70.0f, 12.0f).withCentre({centreX - 6.0f, centreY}),
@@ -281,6 +285,10 @@ void PanelComponent::paintBottomMargin(juce::Graphics& g) const {
 void PanelComponent::mouseUp(const juce::MouseEvent& event) {
     if (model.canUndo && undoButton().contains(event.position)) {
         actions.undo();
+        return;
+    }
+    if (resyncButton().contains(event.position)) {
+        actions.resyncKeys();
         return;
     }
     for (int lfo = 1; lfo <= 3; ++lfo)

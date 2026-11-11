@@ -33,7 +33,7 @@ public:
     void panic();
 
     // PanelActions
-    void setParameter(const juce::String& id, int value) override;
+    void changeParameter(const juce::String& id, int value) override;
     void resetParameter(const juce::String& id) override;
     void pressKey(PanelKey key, bool down) override;
     void pressFunction(FunctionKey key, PressKind kind) override;
@@ -42,6 +42,7 @@ public:
     void loadProgram() override;
     void cycleOledMode() override;
     void undo() override;
+    void resyncKeys() override;
     void openApp() override;
 
     // AudioProcessor

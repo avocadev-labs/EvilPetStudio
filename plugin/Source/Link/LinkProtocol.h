@@ -27,6 +27,7 @@ inline constexpr const char* program = "/evp/program";        // port, 0–127 (
 inline constexpr const char* loadProgram = "/evp/load";       // port
 inline constexpr const char* oledMode = "/evp/oledmode";      // port
 inline constexpr const char* undo = "/evp/undo";              // port
+inline constexpr const char* resync = "/evp/resync";          // port
 inline constexpr const char* open = "/evp/open";              // port
 inline constexpr const char* leave = "/evp/leave";            // port
 

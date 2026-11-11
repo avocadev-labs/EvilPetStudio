@@ -28,6 +28,7 @@ private:
     const Palette& palette() const { return Palette::forStatus(model.hardware); }
     juce::Point<float> lfoLedCentre(int lfo) const;
     juce::Rectangle<float> undoButton() const;
+    juce::Rectangle<float> resyncButton() const;
     void paintDisplayLegends(juce::Graphics& g) const;
     void paintLfoSelectLeds(juce::Graphics& g) const;
     void paintCardSlot(juce::Graphics& g) const;

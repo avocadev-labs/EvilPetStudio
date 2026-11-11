@@ -17,6 +17,12 @@ bool matches(const juce::OSCMessage& message, const char* address, const char* t
     return true;
 }
 
+Decoded only(Decoded::Kind kind) {
+    Decoded decoded;
+    decoded.kind = kind;
+    return decoded;
+}
+
 Origin origin(const juce::String& text) {
     if (text == "app") return Origin::app;
     if (text == "hardware") return Origin::hardware;
@@ -58,7 +64,7 @@ Decoded decodeKnob(const juce::OSCMessage& m, PanelModel& model) {
     knob.led = led(m[6].getString());
     knob.ledLevel = juce::jlimit(0.0f, 1.0f, m[7].getFloat32());
     knob.origin = origin(m[8].getString());
-    return {Decoded::Kind::panel};
+    return only(Decoded::Kind::panel);
 }
 
 Decoded decodePanel(const juce::OSCMessage& m, PanelModel& model) {
@@ -69,7 +75,7 @@ Decoded decodePanel(const juce::OSCMessage& m, PanelModel& model) {
     model.canUndo = m[4].getInt32() != 0;
     model.program = juce::jlimit(1, 128, m[5].getInt32());
     model.status = m[6].getString();
-    return {Decoded::Kind::panel};
+    return only(Decoded::Kind::panel);
 }
 
 Decoded decodeKeyState(const juce::OSCMessage& m, PanelModel& model) {
@@ -80,7 +86,7 @@ Decoded decodeKeyState(const juce::OSCMessage& m, PanelModel& model) {
         return {};
     target->indicator = indicator(m[1].getString());
     target->mark = m[2].getString();
-    return {Decoded::Kind::panel};
+    return only(Decoded::Kind::panel);
 }
 
 Decoded decodeOled(const juce::OSCMessage& m, PanelModel& model) {
@@ -88,18 +94,22 @@ Decoded decodeOled(const juce::OSCMessage& m, PanelModel& model) {
     if (blob.getSize() != model.oled.size())
         return {};
     std::memcpy(model.oled.data(), blob.getData(), model.oled.size());
-    return {Decoded::Kind::panel};
+    return only(Decoded::Kind::panel);
 }
 
 } // namespace
 
 Decoded decode(const juce::OSCMessage& m, PanelModel& model) {
     if (matches(m, hello, "s"))
-        return {Decoded::Kind::hello};
+        return only(Decoded::Kind::hello);
     if (matches(m, bye, ""))
-        return {Decoded::Kind::bye};
-    if (matches(m, param, "sis"))
-        return {Decoded::Kind::parameter, m[0].getString(), juce::jlimit(0, 127, m[1].getInt32())};
+        return only(Decoded::Kind::bye);
+    if (matches(m, param, "sis")) {
+        auto decoded = only(Decoded::Kind::parameter);
+        decoded.id = m[0].getString();
+        decoded.value = juce::jlimit(0, 127, m[1].getInt32());
+        return decoded;
+    }
     if (matches(m, knob, "ississsfs"))
         return decodeKnob(m, model);
     if (matches(m, panel, "siiiiis"))
@@ -111,7 +121,7 @@ Decoded decode(const juce::OSCMessage& m, PanelModel& model) {
     if (matches(m, card, "ss")) {
         model.cardState = m[0].getString();
         model.cardDetail = m[1].getString();
-        return {Decoded::Kind::panel};
+        return only(Decoded::Kind::panel);
     }
     return {};
 }

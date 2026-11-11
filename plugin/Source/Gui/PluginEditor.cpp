@@ -9,8 +9,8 @@ const juce::Colour barColour {0xff1e1e20};
 
 } // namespace
 
-PluginEditor::PluginEditor(EvilPetProcessor& processor)
-    : AudioProcessorEditor(processor), pet(processor), panel(processor) {
+PluginEditor::PluginEditor(EvilPetProcessor& owner)
+    : AudioProcessorEditor(owner), pet(owner), panel(owner) {
     for (auto* child : std::initializer_list<juce::Component*> {&panel, &linkLabel, &ports, &channels, &openApp, &recall, &panicButton})
         addAndMakeVisible(child);
     linkLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
@@ -94,13 +94,12 @@ void PluginEditor::resized() {
         ports.setBounds(bar.reduced(2, 0));
     }
     // Uniform scale, like the app's PanelPage: the panel keeps its 1:1 proportions.
-    const auto area = bounds.reduced(margin);
-    const float scale = juce::jmin(area.getWidth() / (float) PanelComponent::designWidth,
-                                   area.getHeight() / (float) PanelComponent::designHeight);
+    const auto area = bounds.reduced(margin).toFloat();
+    const auto design = juce::Point<float>((float) PanelComponent::designWidth, (float) PanelComponent::designHeight);
+    const float scale = juce::jmin(area.getWidth() / design.x, area.getHeight() / design.y);
     panel.setBounds(0, 0, PanelComponent::designWidth, PanelComponent::designHeight);
-    panel.setTransform(juce::AffineTransform::scale(scale).translated(
-        area.getX() + (area.getWidth() - PanelComponent::designWidth * scale) / 2.0f,
-        area.getY() + (area.getHeight() - PanelComponent::designHeight * scale) / 2.0f));
+    panel.setTransform(juce::AffineTransform::scale(scale).translated(area.getX() + (area.getWidth() - design.x * scale) / 2.0f,
+                                                                       area.getY() + (area.getHeight() - design.y * scale) / 2.0f));
 }
 
 } // namespace evp

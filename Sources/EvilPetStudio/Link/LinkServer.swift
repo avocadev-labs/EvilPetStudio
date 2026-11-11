@@ -111,6 +111,7 @@ final class LinkServer {
         case .loadProgram: controller.clickEncoder()
         case .cycleOLEDMode: UserDefaults.standard.set(OLEDMode.current.next.rawValue, forKey: OLEDMode.storageKey)
         case .undo: controller.undoFunction()
+        case .resyncKeys: controller.resyncKeyStates()
         case .showEditor: showEditor()
         case .discover, .requestState, .leave: break
         }

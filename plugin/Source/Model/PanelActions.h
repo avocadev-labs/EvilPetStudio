@@ -14,7 +14,7 @@ class PanelActions {
 public:
     virtual ~PanelActions() = default;
     /// Sets a parameter (raw CC value 0–127) from a knob gesture.
-    virtual void setParameter(const juce::String& id, int value) = 0;
+    virtual void changeParameter(const juce::String& id, int value) = 0;
     /// Double-click: back to the parameter's default.
     virtual void resetParameter(const juce::String& id) = 0;
     /// RECORD / BYPASS / SHIFT act on down; PLAY uses down and up (hold or latch is the app's setting).
@@ -27,6 +27,8 @@ public:
     /// Click on the OLED: EDIT → WAVE → FM RADIO.
     virtual void cycleOledMode() = 0;
     virtual void undo() = 0;
+    /// RESYNC: forget the PLAY / RECORD / BYPASS assumptions (sends nothing to the PET).
+    virtual void resyncKeys() = 0;
     /// Brings the EVIL PET Studio window forward (launches the app when it isn't running).
     virtual void openApp() = 0;
 };

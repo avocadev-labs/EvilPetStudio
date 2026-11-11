@@ -172,7 +172,7 @@ void EvilPetProcessor::linkPanelChanged() {
 
 // MARK: PanelActions
 
-void EvilPetProcessor::setParameter(const juce::String& id, int value) {
+void EvilPetProcessor::changeParameter(const juce::String& id, int value) {
     const int index = definitionIndex(id);
     if (index < 0) {
         // Not a plug-in parameter (e.g. a firmware-only CC): only the app can set it.
@@ -195,7 +195,7 @@ void EvilPetProcessor::resetParameter(const juce::String& id) {
     }
     const int index = definitionIndex(id);
     if (index >= 0)
-        setParameter(id, definitions[(size_t) index].initial);
+        changeParameter(id, definitions[(size_t) index].initial);
 }
 
 void EvilPetProcessor::pressKey(PanelKey key, bool down) {
@@ -212,7 +212,7 @@ void EvilPetProcessor::pressKey(PanelKey key, bool down) {
             break;
         case PanelKey::record:
             if (down)
-                setParameter("recordEnable", rawValue(juce::String("recordEnable")) > 63 ? 0 : 127);
+                changeParameter("recordEnable", rawValue(juce::String("recordEnable")) > 63 ? 0 : 127);
             break;
         case PanelKey::bypass:
             if (down) {
@@ -280,6 +280,8 @@ void EvilPetProcessor::cycleOledMode() { link.send(link::oledMode); }
 
 void EvilPetProcessor::undo() { link.send(link::undo); }
 
+void EvilPetProcessor::resyncKeys() { link.send(link::resync); }
+
 void EvilPetProcessor::openApp() {
     if (link.isLinked()) {
         link.send(link::open);
@@ -295,7 +297,7 @@ void EvilPetProcessor::recallSetValues() {
         if (definitions[i].toggle)
             continue;
         lastSent[i] = -1;
-        setParameter(definitions[i].id, recallValues[i]);
+        changeParameter(definitions[i].id, recallValues[i]);
     }
 }
 
