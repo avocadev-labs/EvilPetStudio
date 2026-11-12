@@ -54,6 +54,7 @@ Copying puts files on the card only. The PET sees them once the card is back in 
 | Raw MIDI probe | `swift Tools/midi_probe.swift listen 30` / `send <destID> <ch> <cc> <v…>` |
 | Build + install the VST3, run its tests | `plugin/build.sh --test` |
 | Check the plug-in link (no hardware) | `./build.sh && scripts/e2e_link.sh` |
+| Build a shareable installer (app + VST3, universal) | `scripts/package_release.sh` → `dist/EVIL-PET-Studio-<version>.pkg` |
 
 `build.sh` calls `swiftc` directly because SwiftPM is broken on Command Line Tools-only Macs.
 Open `Package.swift` in Xcode for IDE work.

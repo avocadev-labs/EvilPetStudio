@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
-# Apple Silicon only, native build. Must be set before project().
-set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "" FORCE)
+# Apple Silicon by default; scripts/package_release.sh passes "arm64;x86_64". Must be set before project().
+set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "" FORCE)
 
 project(EvilPetStudioVST3 VERSION 0.2.0 LANGUAGES C CXX)
@@ -41,6 +41,9 @@ set(COMMON_DEFINITIONS
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_REPORT_APP_USAGE=0)
 
+# Release builds turn this off so packaging never overwrites the developer's installed plug-in.
+option(EVILPET_INSTALL_PLUGIN "Copy the VST3 to ~/Library/Audio/Plug-Ins/VST3 after building" ON)
+
 # Parameter ids and the bundle id are unchanged from 0.1.0 so existing Live sets keep their values.
 juce_add_plugin(EvilPetStudio
     PRODUCT_NAME "Evil Pet Studio"
@@ -55,7 +58,7 @@ juce_add_plugin(EvilPetStudio
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Fx Tools
-    COPY_PLUGIN_AFTER_BUILD TRUE)
+    COPY_PLUGIN_AFTER_BUILD ${EVILPET_INSTALL_PLUGIN})
 
 target_sources(EvilPetStudio PRIVATE
     ${CORE_SOURCES}

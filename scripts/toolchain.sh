@@ -12,5 +12,5 @@ DEV=/Library/Developer/CommandLineTools/Library/Developer
 TESTING_FRAMEWORKS=$DEV/Frameworks
 TESTING_LIBS=$DEV/usr/lib
 TESTING_PLUGINS=/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
-COMMON=(-swift-version 5 -sdk "$SDK" -target arm64-apple-macos15.0 -parse-as-library
+COMMON=(-swift-version 5 -sdk "$SDK" -target ${SWIFT_ARCH:-arm64}-apple-macos15.0 -parse-as-library
         -warnings-as-errors -module-cache-path build/module-cache)
