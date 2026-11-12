@@ -1,3 +1,4 @@
+#include "Audio/AudioInputCapture.h"
 #include "Audio/CaptureBuffer.h"
 
 namespace evp {
@@ -104,7 +105,23 @@ public:
     }
 };
 
+class CaptureSourceTests final : public juce::UnitTest {
+public:
+    CaptureSourceTests() : UnitTest("CaptureSource", "EvilPet") {}
+
+    void runTest() override {
+        beginTest("a source round-trips through the saved text");
+        const CaptureSource pair {"Fireface UCX II (24081234)", 6, 2};
+        expect(CaptureSource::fromString(pair.toString()) == pair);
+        beginTest("off is empty text, and junk reads as off");
+        expect(CaptureSource {}.toString().isEmpty());
+        expect(CaptureSource::fromString("").isOff());
+        expect(CaptureSource::fromString("UCX|x").isOff());
+    }
+};
+
 CaptureBufferTests captureBufferTests;
+CaptureSourceTests captureSourceTests;
 
 } // namespace
 } // namespace evp

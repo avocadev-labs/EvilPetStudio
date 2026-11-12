@@ -29,7 +29,9 @@ set(CORE_SOURCES
     Source/Plugin/DirectMidiOutput.cpp
     Source/Link/LinkDecoder.cpp
     Source/Link/LinkClient.cpp
-    Source/Audio/CaptureBuffer.cpp)
+    Source/Audio/CaptureBuffer.cpp
+    Source/Audio/CoreAudioInput.cpp
+    Source/Audio/AudioInputCapture.cpp)
 
 file(GLOB GUI_SOURCES CONFIGURE_DEPENDS Source/Gui/*.cpp)
 
@@ -85,6 +87,16 @@ target_link_libraries(LinkCheck
     PRIVATE juce::juce_gui_basics juce::juce_osc
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+# A real interface input through the capture path, read-only (no PET MIDI involved).
+juce_add_console_app(CaptureCheck PRODUCT_NAME "CaptureCheck")
+target_sources(CaptureCheck PRIVATE Source/Audio/CaptureBuffer.cpp Source/Audio/CoreAudioInput.cpp Source/Audio/AudioInputCapture.cpp
+    tools/CaptureCheck.cpp)
+target_include_directories(CaptureCheck PRIVATE Source)
+target_compile_definitions(CaptureCheck PRIVATE ${COMMON_DEFINITIONS})
+target_link_libraries(CaptureCheck
+    PRIVATE juce::juce_audio_devices juce::juce_data_structures juce::juce_gui_basics
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
 # Unit tests: protocol decoding and parameter mapping, no GUI, no MIDI ports.
 juce_add_console_app(EvilPetPluginTests PRODUCT_NAME "EvilPetPluginTests")
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
@@ -92,5 +104,5 @@ target_sources(EvilPetPluginTests PRIVATE ${CORE_SOURCES} ${TEST_SOURCES})
 target_include_directories(EvilPetPluginTests PRIVATE Source)
 target_compile_definitions(EvilPetPluginTests PRIVATE ${COMMON_DEFINITIONS} JUCE_UNIT_TESTS=1)
 target_link_libraries(EvilPetPluginTests
-    PRIVATE juce::juce_audio_devices juce::juce_osc
+    PRIVATE juce::juce_audio_devices juce::juce_data_structures juce::juce_osc
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
