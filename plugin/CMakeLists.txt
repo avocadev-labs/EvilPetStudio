@@ -28,7 +28,8 @@ set(CORE_SOURCES
     Source/Plugin/LocalPanel.cpp
     Source/Plugin/DirectMidiOutput.cpp
     Source/Link/LinkDecoder.cpp
-    Source/Link/LinkClient.cpp)
+    Source/Link/LinkClient.cpp
+    Source/Audio/CaptureBuffer.cpp)
 
 file(GLOB GUI_SOURCES CONFIGURE_DEPENDS Source/Gui/*.cpp)
 
