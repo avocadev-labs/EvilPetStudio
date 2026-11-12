@@ -30,9 +30,25 @@ ABLETON LIVE
   1. Live > Settings > Plug-Ins: turn on "Use VST3 Plug-In System Folders",
      then click Rescan.
   2. Browser > Plug-Ins > VST3 > Avocado Studio > Evil Pet Studio:
-     drag it onto any track.
+     drag it onto an audio track and set the track's Monitor to In.
   3. Keep EVIL PET Studio running; the plug-in shows when it is linked.
      Live needs an audio device selected (its audio engine must be on).
+
+HEAR AND RECORD THE PET IN LIVE (AUDIO IN)
+  The PET has no USB audio, so the plug-in brings in its sound from your audio
+  interface, like Overbridge does for Elektron boxes.
+  1. In the plug-in's AUDIO IN row, pick the interface input the PET's outputs
+     are plugged into (a stereo pair, or "(mono)" for one cable). The track now
+     plays the PET. New instances start on the input you picked last.
+  2. The light is green with sound, dim green while the input is silent, grey
+     when AUDIO IN is Off (then the track's own input passes through).
+  3. To record: Live records a track's input, not its plug-ins' output. Make a
+     second audio track, set its Audio From to the Evil Pet track and choose
+     "Post FX", arm it and record.
+  4. Silent although the PET plays? macOS must allow Live to use the
+     microphone: System Settings > Privacy & Security > Microphone > Ableton
+     Live on. Hear the PET twice? Turn off the interface's direct monitoring of
+     that input.
 
 UNINSTALL
   Delete /Applications/EVIL PET Studio.app and
