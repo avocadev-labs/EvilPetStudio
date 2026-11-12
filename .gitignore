@@ -3,3 +3,4 @@ build/
 .claude/
 .swiftpm/
 .DS_Store
+dist/

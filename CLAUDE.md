@@ -11,6 +11,7 @@ structure, and docs/MIDI_IMPLEMENTATION.md for the verified MIDI facts (manual +
 | Core type check | `./build.sh --debug --core-only 2>&1 \| grep -E "error\|warning:"` |
 | App build | `./build.sh 2>&1 \| grep -E "error\|warning:\|built"` |
 | VST3 build + tests | `plugin/build.sh --test 2>&1 \| tail -n 5` |
+| Shareable installer (universal .pkg) | `scripts/package_release.sh 2>&1 \| tail -n 5` |
 | Link end-to-end (virtual PET) | `scripts/e2e_link.sh 2>&1 \| tail -n 20` |
 
 ## Rules
