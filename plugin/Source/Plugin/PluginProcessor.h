@@ -1,4 +1,5 @@
 #pragma once
+#include "Audio/AudioInputCapture.h"
 #include "DirectMidiOutput.h"
 #include "Link/LinkClient.h"
 #include "Model/PanelActions.h"
@@ -10,7 +11,8 @@ namespace evp {
 /// EVIL PET Studio as a VST3: a remote front panel for the app. Linked, every gesture and every
 /// host-automated parameter goes to the app, which owns the PET's MIDI port, and the panel shows
 /// the app's state. Unlinked, it falls back to sending CCs to a chosen MIDI output itself.
-/// Audio passes through untouched (route the PET with Live's External Audio Effect).
+/// With an "Audio in" chosen, the track carries the PET's audio from that interface input, like
+/// Overbridge; with it off, the track's own input passes through untouched.
 class EvilPetProcessor final : public juce::AudioProcessor,
                                public PanelActions,
                                private LinkClient::Listener,
@@ -25,8 +27,12 @@ public:
     /// Fires on the message thread whenever `model` changed.
     juce::ChangeBroadcaster panelChanged;
     DirectMidiOutput direct;
+    AudioInputCapture capture;
 
     bool isLinked() const { return link.isLinked(); }
+    /// Captures `source` into the track (off = pass-through), remembers it for new instances and
+    /// reports the new latency to the host. Message thread.
+    void selectAudioInput(const CaptureSource& source);
     /// Sends the values stored in the Live set (as last loaded) to the app or the fallback output.
     void recallSetValues();
     bool hasRecallValues() const { return !recallValues.empty(); }
@@ -47,10 +53,10 @@ public:
 
     // AudioProcessor
     const juce::String getName() const override { return "Evil Pet Studio"; }
-    void prepareToPlay(double, int) override {}
+    void prepareToPlay(double sampleRate, int maximumBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
-    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer& midi) override { midi.clear(); }
+    void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override;
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
@@ -86,6 +92,8 @@ private:
     /// Raw values from the last setStateInformation, for "Recall set values".
     std::vector<int> recallValues;
     std::atomic<bool> restoring {false};
+    /// Stereo capture for one block, sized in prepareToPlay.
+    juce::AudioBuffer<float> captured;
 
     JUCE_DECLARE_WEAK_REFERENCEABLE(EvilPetProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EvilPetProcessor)

@@ -3,17 +3,33 @@
 namespace evp {
 namespace {
 
-constexpr int barHeight = 34;
+constexpr int linkRowHeight = 34;
+constexpr int audioRowHeight = 28;
+constexpr int barHeight = linkRowHeight + audioRowHeight;
 constexpr int margin = 12;
+constexpr int meterHz = 20;
+constexpr float signalFloor = 0.001f;
+constexpr float signalDecay = 0.8f;
 const juce::Colour barColour {0xff1e1e20};
 
 } // namespace
 
 PluginEditor::PluginEditor(EvilPetProcessor& owner)
     : AudioProcessorEditor(owner), pet(owner), panel(owner) {
-    for (auto* child : std::initializer_list<juce::Component*> {&panel, &linkLabel, &ports, &channels, &openApp, &recall, &panicButton})
+    for (auto* child : std::initializer_list<juce::Component*> {&panel, &linkLabel, &ports, &channels, &openApp, &recall, &panicButton,
+                                                                  &audioLabel, &audioInputs, &audioStatus})
         addAndMakeVisible(child);
     linkLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    audioLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    audioLabel.setText("AUDIO IN", juce::dontSendNotification);
+    audioStatus.setFont(juce::FontOptions(12.0f));
+    audioInputs.setTooltip("The interface input the EVIL PET is cabled to. Its audio replaces the track's input "
+                           "while this plug-in is loaded.");
+    audioInputs.onChange = [this] {
+        const int index = audioInputs.getSelectedId() - 2;
+        pet.selectAudioInput(juce::isPositiveAndBelow(index, (int) audioSources.size()) ? audioSources[(size_t) index]
+                                                                                       : CaptureSource {});
+    };
     for (int channel = 1; channel <= 16; ++channel)
         channels.addItem("Channel " + juce::String(channel), channel);
     channels.onChange = [this] { pet.direct.setChannel(channels.getSelectedId()); };
@@ -28,7 +44,9 @@ PluginEditor::PluginEditor(EvilPetProcessor& owner)
     panicButton.onClick = [this] { pet.panic(); };
     pet.panelChanged.addChangeListener(this);
     reloadPorts();
+    reloadAudioInputs();
     refreshBar();
+    startTimerHz(meterHz);
     panel.setModel(pet.model);
     setResizable(true, true);
     setResizeLimits(PanelComponent::designWidth / 2 + 2 * margin, PanelComponent::designHeight / 2 + barHeight + 2 * margin,
@@ -56,6 +74,9 @@ void PluginEditor::refreshBar() {
     channels.setVisible(!linked);
     panicButton.setVisible(!linked);
     recall.setEnabled(pet.hasRecallValues());
+    const auto source = std::find(audioSources.begin(), audioSources.end(), pet.capture.source());
+    audioInputs.setSelectedId(source == audioSources.end() ? 1 : (int) (source - audioSources.begin()) + 2,
+                              juce::dontSendNotification);
     openApp.setButtonText(linked ? "Show in EVIL PET Studio" : "Open EVIL PET Studio");
     resized();
 }
@@ -74,15 +95,48 @@ void PluginEditor::reloadPorts() {
     channels.setSelectedId(pet.direct.getChannel(), juce::dontSendNotification);
 }
 
+void PluginEditor::reloadAudioInputs() {
+    audioInputs.clear(juce::dontSendNotification);
+    audioSources.clear();
+    audioInputs.addItem("Off (track input passes through)", 1);
+    int selected = 1, id = 2;
+    for (const auto& choice : pet.capture.choices()) {
+        audioInputs.addItem(choice.label, id);
+        audioSources.push_back(choice.source);
+        if (choice.source == pet.capture.source())
+            selected = id;
+        ++id;
+    }
+    audioInputs.setSelectedId(selected, juce::dontSendNotification);
+}
+
+void PluginEditor::timerCallback() {
+    signal = juce::jmax(pet.capture.takePeak(), signal * signalDecay);
+    audioStatus.setText(pet.capture.status(), juce::dontSendNotification);
+    repaint(signalLight);
+}
+
 void PluginEditor::paint(juce::Graphics& g) {
     g.fillAll(juce::Colour(0xff2a2a2c));
     g.setColour(barColour);
     g.fillRect(getLocalBounds().removeFromTop(barHeight));
+    // Green with signal, dim green while capturing silence, grey when off.
+    const auto light = !pet.capture.isActive() ? juce::Colour(0xff555558)
+                     : signal > signalFloor     ? juce::Colour(0xff4cd964)
+                                                : juce::Colour(0xff2e5e38);
+    g.setColour(light);
+    g.fillEllipse(signalLight.toFloat());
 }
 
 void PluginEditor::resized() {
     auto bounds = getLocalBounds();
-    auto bar = bounds.removeFromTop(barHeight).reduced(8, 5);
+    auto bar = bounds.removeFromTop(linkRowHeight).reduced(8, 5);
+    auto audioRow = bounds.removeFromTop(audioRowHeight).reduced(8, 3);
+    audioLabel.setBounds(audioRow.removeFromLeft(70));
+    signalLight = audioRow.removeFromLeft(12).withSizeKeepingCentre(10, 10);
+    audioRow.removeFromLeft(6);
+    audioInputs.setBounds(audioRow.removeFromLeft(juce::jmin(360, audioRow.getWidth() / 2)));
+    audioStatus.setBounds(audioRow.withTrimmedLeft(8));
     if (panicButton.isVisible())
         panicButton.setBounds(bar.removeFromRight(60));
     recall.setBounds(bar.removeFromRight(130));

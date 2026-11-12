@@ -55,6 +55,11 @@ EvilPetProcessor::EvilPetProcessor()
     takeBaseline();
     refreshLocalPanel();
     startTimerHz(timerHz);
+    // A new instance captures the last input picked anywhere; a loaded set overrides it afterwards.
+    juce::MessageManager::callAsync([safe = juce::WeakReference<EvilPetProcessor>(this)] {
+        if (safe != nullptr)
+            safe->selectAudioInput(AudioInputCapture::remembered());
+    });
 }
 
 EvilPetProcessor::~EvilPetProcessor() { stopTimer(); }
@@ -78,6 +83,34 @@ bool EvilPetProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const 
     const auto out = layouts.getMainOutputChannelSet();
     return layouts.getMainInputChannelSet() == out
         && (out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono());
+}
+
+void EvilPetProcessor::prepareToPlay(double sampleRate, int maximumBlock) {
+    captured.setSize(2, maximumBlock);
+    capture.prepare(sampleRate, maximumBlock);
+    setLatencySamples(capture.latencyFrames());
+}
+
+void EvilPetProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) {
+    midi.clear();
+    const int frames = audio.getNumSamples();
+    if (!capture.isActive() || frames > captured.getNumSamples())
+        return;
+    capture.read(captured, frames);
+    if (audio.getNumChannels() == 1) {
+        audio.copyFrom(0, 0, captured.getReadPointer(0), frames, 0.5f);
+        audio.addFrom(0, 0, captured, 1, 0, frames, 0.5f);
+        return;
+    }
+    for (int ch = 0; ch < juce::jmin(2, audio.getNumChannels()); ++ch)
+        audio.copyFrom(ch, 0, captured, ch, 0, frames);
+}
+
+void EvilPetProcessor::selectAudioInput(const CaptureSource& source) {
+    capture.select(source);
+    AudioInputCapture::remember(source);
+    setLatencySamples(capture.latencyFrames());
+    panelChanged.sendChangeMessage();
 }
 
 int EvilPetProcessor::rawValue(size_t index) const {
@@ -309,6 +342,7 @@ void EvilPetProcessor::getStateInformation(juce::MemoryBlock& destination) {
     auto tree = state.copyState();
     tree.setProperty("port", direct.identifier(), nullptr);
     tree.setProperty("channel", direct.getChannel(), nullptr);
+    tree.setProperty("audioIn", capture.source().toString(), nullptr);
     if (auto xml = tree.createXml())
         copyXmlToBinary(*xml, destination);
 }
@@ -322,13 +356,18 @@ void EvilPetProcessor::setStateInformation(const void* data, int size) {
     state.replaceState(tree);
     const auto port = tree.getProperty("port").toString();
     const int channel = (int) tree.getProperty("channel", 1);
+    // Sets saved before audio capture keep whatever the new instance picked.
+    const auto audioIn = tree.getPropertyPointer("audioIn");
+    const auto source = audioIn != nullptr ? std::optional(CaptureSource::fromString(audioIn->toString())) : std::nullopt;
     // CoreMIDI endpoints change on the message thread. Loading a set sends nothing: the baseline
     // is the restored values; "Recall set values" sends them on request.
-    juce::MessageManager::callAsync([safe = juce::WeakReference<EvilPetProcessor>(this), port, channel] {
+    juce::MessageManager::callAsync([safe = juce::WeakReference<EvilPetProcessor>(this), port, channel, source] {
         if (safe == nullptr)
             return;
         safe->direct.setChannel(channel);
         safe->direct.select(port);
+        if (source && *source != safe->capture.source())
+            safe->selectAudioInput(*source);
         safe->takeBaseline();
         safe->recallValues = safe->lastSent;
         safe->restoring = false;
