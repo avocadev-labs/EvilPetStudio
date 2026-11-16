@@ -29,14 +29,9 @@ struct CardSlotView: View {
         .frame(width: 92)
         .contentShape(Rectangle())
         .onTapGesture { showDetails = true }
-        // A firmware update dropped on the slot goes straight to the card root; the popover shows the result.
+        // A firmware update dropped on the slot goes straight to the card root; the card window shows the result.
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-            CardFileList.loadURLs(providers) { urls in
-                let firmware = urls.filter { FirmwareImage.isUpdateFile($0.lastPathComponent) }
-                guard !firmware.isEmpty else { return }
-                CardBrowserModel.shared.installFirmware(firmware)
-                showDetails = true
-            }
+            CardFileList.loadURLs(providers) { CardBrowserWindow.installFirmware(from: $0) }
             return true
         }
         .accessibilityElement(children: .combine)

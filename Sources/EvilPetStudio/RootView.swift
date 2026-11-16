@@ -36,6 +36,11 @@ struct RootView: View {
         // The popover keeps its fixed size; only the editor window follows the tab.
         .background { if !compact { WindowSizeFitter(request: sizeRequest) } }
         .overlay(alignment: .bottom) { noticeView }
+        // A firmware update dropped anywhere in the editor goes to the card (the slot is a small target).
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            CardFileList.loadURLs(providers) { CardBrowserWindow.installFirmware(from: $0) }
+            return true
+        }
         .onChange(of: controller.presence.state) { old, new in
             if new == .disconnected, old != .disconnected { show("MIDI adapter disconnected — it reconnects automatically when plugged back in.") }
         }
