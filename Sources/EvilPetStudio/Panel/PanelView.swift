@@ -164,7 +164,7 @@ struct PanelView: View {
                 levelKey(.play, title: "PLAY", wire: controller.settings.playbackMethod.wireLabel,
                          help: "PLAY sends \(controller.settings.playbackMethod.title). "
                              + controller.settings.playbackMethod.setupHint
-                             + " Latch: \(controller.playLatch ? "on" : "off"). Both are set in Setup.") { pressed in
+                             + " Latch: \(controller.playLatch ? "on" : "off"). Both are set in Setup. SPACE starts / stops PLAY.") { pressed in
                     controller.play(pressed: pressed)
                 }
             }

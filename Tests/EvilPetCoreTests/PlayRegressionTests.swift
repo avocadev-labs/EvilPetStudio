@@ -88,4 +88,18 @@ struct PlayRegressionTests {
         controller.engine.waitUntilIdle()
         #expect(cc58Values(controller.virtualEvilPet.receivedMessages) == [127])
     }
+
+    @Test func spaceTogglesPlayInMomentaryMode() {
+        let (controller, _, defaults, suite) = makeController()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        controller.engine.waitUntilIdle()
+        controller.togglePlay()  // SPACE 1: PLAY, held without a key-up
+        controller.engine.waitUntilIdle()
+        #expect(cc58Values(controller.virtualEvilPet.receivedMessages) == [127])
+        #expect(controller.playHeld)
+        controller.togglePlay()  // SPACE 2: STOP
+        controller.engine.waitUntilIdle()
+        #expect(cc58Values(controller.virtualEvilPet.receivedMessages) == [127, 0])
+        #expect(!controller.playHeld)
+    }
 }

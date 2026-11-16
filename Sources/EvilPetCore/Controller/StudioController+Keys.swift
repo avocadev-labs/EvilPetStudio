@@ -24,6 +24,10 @@ extension StudioController {
         }
     }
 
+    /// SPACE: starts PLAY when the best-known state is off (or unknown), stops it otherwise, in latch
+    /// and momentary mode alike, so one tap is one PLAY or one STOP.
+    public func togglePlay() { setPlay(keyState(.play).toggledTarget) }
+
     /// One PLAY or STOP with exactly one method (`settings.playbackMethod`), never both, so a fw 1.72
     /// PET with RX TRANSPORT ON is not triggered twice. Continue (0xFB) is never sent: undocumented.
     private func setPlay(_ on: Bool) {
