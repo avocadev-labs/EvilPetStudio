@@ -19,14 +19,15 @@ public enum FirmwareInstaller {
 
     /// Checks `source` and installs it in the card root.
     /// - Parameters:
-    ///   - source: the dropped `evilpet*.fw` file (only read).
+    ///   - source: the dropped `.fw` file (only read); it lands under its official `evilpetXpYY.fw` name.
     ///   - root: the mounted card.
     /// - Returns: what was installed and what was moved aside.
     public static func install(_ source: URL, onCard root: URL) throws -> Outcome {
         let data = try Data(contentsOf: source)
-        let name = source.lastPathComponent
-        let image = try FirmwareImage.validate(data, name: name)
-        let current = CardFileService.rawNames(in: root).filter(FirmwareImage.isFirmwareName)
+        let image = try FirmwareImage.validate(data, name: source.lastPathComponent)
+        // validate succeeded, so the name carries a version.
+        let name = FirmwareImage.canonicalName(for: source.lastPathComponent) ?? source.lastPathComponent
+        let current = CardFileService.rawNames(in: root).filter(FirmwareImage.isUpdateFile)
         if let same = current.first(where: { CardNaming.same($0, name) }),
            (try? Data(contentsOf: root.appendingPathComponent(same))) == data {
             return Outcome(installed: same, version: image.version, archived: [], alreadyOnCard: true)

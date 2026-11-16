@@ -36,20 +36,30 @@ public struct FirmwareImage: Equatable, Sendable {
     /// Image bytes after the header.
     public let imageLength: Int
 
-    /// Whether `name` is an update file the PET picks up from the card root (`evilpet*.fw`, any case).
-    public static func isFirmwareName(_ name: String) -> Bool {
+    /// Whether `name` is a firmware file (`.fw`, any case), not a macOS `._` sidecar. Used to route
+    /// drops and to find older updates in the card root, so a renamed update is never left beside a new one.
+    public static func isUpdateFile(_ name: String) -> Bool {
         let lower = name.lowercased()
-        return lower.hasPrefix("evilpet") && lower.hasSuffix(".fw") && !lower.hasPrefix("._")
+        return lower.hasSuffix(".fw") && !lower.hasPrefix("._")
     }
 
-    /// The version in an update file name, or nil when the name does not follow `evilpetXpYY.fw`.
+    /// The official name `evilpetXpYY.fw` found anywhere in `name` (so `_evilpet1p72.fw` or
+    /// `evilpet1p72 (1).fw` still work), or nil when the name carries no version.
+    public static func canonicalName(for name: String) -> String? {
+        versionParts(name).map { "evilpet\($0.major)p\($0.minor).fw" }
+    }
+
+    /// "1.72" for `evilpet1p72.fw`, or nil when the name carries no version.
     public static func version(fromName name: String) -> String? {
+        versionParts(name).map { "\($0.major).\($0.minor)" }
+    }
+
+    /// The digits around the `p` in `evilpetXpYY`, case-insensitive, anywhere in an update file name.
+    private static func versionParts(_ name: String) -> (major: Substring, minor: Substring)? {
         let lower = name.lowercased()
-        guard isFirmwareName(name) else { return nil }
-        let core = lower.dropFirst("evilpet".count).dropLast(".fw".count)
-        let parts = core.split(separator: "p", omittingEmptySubsequences: false)
-        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
-        return "\(parts[0]).\(parts[1])"
+        guard isUpdateFile(name), let range = lower.range(of: "evilpet[0-9]+p[0-9]+", options: .regularExpression) else { return nil }
+        let digits = lower[range].dropFirst("evilpet".count).split(separator: "p")
+        return (digits[0], digits[1])
     }
 
     /// Checks a firmware file the way the PET's updater does.

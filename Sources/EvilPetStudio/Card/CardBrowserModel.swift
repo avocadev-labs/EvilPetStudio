@@ -210,9 +210,9 @@ final class CardBrowserModel: ObservableObject {
     /// unique; nothing on the card is replaced. With "Convert" on, files that are not already 48 kHz
     /// 24-bit mono are written converted; the originals on the Mac are never changed.
     func importFiles(_ sources: [URL], into destination: String? = nil) {
-        let firmware = sources.filter { FirmwareImage.isFirmwareName($0.lastPathComponent) }
+        let firmware = sources.filter { FirmwareImage.isUpdateFile($0.lastPathComponent) }
         if !firmware.isEmpty { installFirmware(firmware) }
-        let sources = sources.filter { !FirmwareImage.isFirmwareName($0.lastPathComponent) }
+        let sources = sources.filter { !FirmwareImage.isUpdateFile($0.lastPathComponent) }
         guard !sources.isEmpty, let root, let folderURL = url(destination ?? folder) else { return }
         let target = destination ?? folder
         let existing = index.children(of: target).map(\.name)

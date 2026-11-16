@@ -38,8 +38,12 @@ struct FirmwareTests {
         #expect(FirmwareImage.version(fromName: "evilpet1p72.fw") == "1.72")
         #expect(FirmwareImage.version(fromName: "EVILPET1P63.FW") == "1.63")
         #expect(FirmwareImage.version(fromName: "evilpet.fw") == nil)
-        #expect(!FirmwareImage.isFirmwareName("._evilpet1p63.fw"))
-        #expect(!FirmwareImage.isFirmwareName("evilpet1p63.wav"))
+        #expect(FirmwareImage.canonicalName(for: "_evilpet1p72.fw") == "evilpet1p72.fw")
+        #expect(FirmwareImage.canonicalName(for: "EvilPet1p72 (1).FW") == "evilpet1p72.fw")
+        #expect(FirmwareImage.canonicalName(for: "update.fw") == nil)
+        #expect(!FirmwareImage.isUpdateFile("._evilpet1p63.fw"))
+        #expect(!FirmwareImage.isUpdateFile("evilpet1p63.wav"))
+        #expect(FirmwareImage.isUpdateFile("update.fw"), "a .fw without a version still gets an error, not silence")
     }
 
     @Test func validImagePasses() throws {
@@ -59,7 +63,7 @@ struct FirmwareTests {
         noMagic[0] = 0
         #expect(throws: FirmwareImage.Failure.badMagic) { try FirmwareImage.validate(noMagic, name: "evilpet1p72.fw") }
         #expect(throws: FirmwareImage.Failure.tooShort) { try FirmwareImage.validate(Data([0x53]), name: "evilpet1p72.fw") }
-        #expect(throws: FirmwareImage.Failure.notFirmwareName("update.bin")) { try FirmwareImage.validate(image([1]), name: "update.bin") }
+        #expect(throws: FirmwareImage.Failure.notFirmwareName("update.fw")) { try FirmwareImage.validate(image([1]), name: "update.fw") }
     }
 
     @Test func olderUpdateIsMovedAsideAndNewOneLandsInTheRoot() throws {
@@ -87,6 +91,14 @@ struct FirmwareTests {
         #expect(try Data(contentsOf: card.appendingPathComponent("evilpet1p63.fw")) == image([5]))
     }
 
+    @Test func renamedUpdateLandsUnderItsOfficialName() throws {
+        defer { cleanUp() }
+        try image([9]).write(to: card.appendingPathComponent("_evilpet1p63.fw"))
+        let outcome = try FirmwareInstaller.install(try dropped("_evilpet1p72.fw", image([4])), onCard: card)
+        #expect(outcome.installed == "evilpet1p72.fw" && outcome.archived == ["_evilpet1p63.fw"])
+        #expect(CardFileService.rawNames(in: card) == ["OLD FIRMWARE", "evilpet1p72.fw"])
+    }
+
     @Test func sameFileAgainChangesNothing() throws {
         defer { cleanUp() }
         try image([3]).write(to: card.appendingPathComponent("evilpet1p72.fw"))
@@ -108,7 +120,7 @@ struct FirmwareTests {
 
     @Test func realFirmwareFilesPass() throws {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Evil_update")
-        let files = CardFileService.rawNames(in: folder).filter(FirmwareImage.isFirmwareName)
+        let files = CardFileService.rawNames(in: folder).filter(FirmwareImage.isUpdateFile)
         for name in files {
             let data = try Data(contentsOf: folder.appendingPathComponent(name))
             #expect(throws: Never.self) { try FirmwareImage.validate(data, name: name) }
