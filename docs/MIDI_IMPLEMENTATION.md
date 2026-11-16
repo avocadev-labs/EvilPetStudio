@@ -5,10 +5,40 @@ Sources, in order of authority for *behaviour*:
 1. **Firmware 1.63 code** (`evilpet1p63.fw`, MD5 `0c25e9e93fd969133b165ed4846815d5`), read by
    disassembly. Nothing was modified or flashed. Addresses are virtual addresses (`VA = 0xC0000000 + file offset − 0x200`).
 2. **Official manual**: the MIDI IMPLEMENTATION CHART on pp. 28–30 of `Evil_manual.pdf`.
-3. **Release notes** in `Evil_update.zip` (v1.08 … v1.63).
+3. **Release notes** in `Evil_update.zip` (v1.08 … v1.72).
 4. midi.guide (a transcription of the manual chart; it has a typo for SQUARE, 56–63).
 
 `ParameterRegistry.swift` encodes all of this. The tests in `ParameterRegistryTests` pin it down.
+
+## Firmware 1.72 (checked 2026-11-16)
+
+Sources: the release notes `!_README_!_EVIL_UPDATE_NOTES.txt` in `Evil_update.zip` (downloaded
+2026-11-16, `evilpet1p72.fw` MD5 `b45dcdc2d8455ced79b61b4445ddf31e`), the current official manual
+(Google Doc linked from endorphin.es/modules/p/evil-pet), and Endorphin.es support (Andreas, 2026-11-16).
+
+Release notes, verbatim:
+
+> Release notes V1.72: 16-NOV-2026
+> - Added LINE L / LINE R / L+R input selection for recording and granular processing.
+> - Improved identification of the current preset when saving.
+> - Added MIDI Start/Stop playback control. Enable MIDI > RX TRANSPORT > ON.
+
+| Item | Verified | How the app handles it |
+|---|---|---|
+| MIDI Start 0xFA / Stop 0xFC → PLAY / STOP | Release notes + support | Setup › **PLAY sends** = *MIDI Start / Stop*. Opt-in: the PET can't report its firmware or RX TRANSPORT. |
+| MENU › MIDI › RX TRANSPORT | Release notes; the string `RX TRANSPORT:` sits between `RECEIVE CC:` and `MIDI CHANNEL:` in the 1.72 image | Setup hint, checklist, Settings row (hardware only). |
+| Continue 0xFB | **Not documented** | Never sent, in either method. (Before this change PLAY sent Continue + CC58 + note 60, and STOP sent CC58 = 0 + Stop.) |
+| Transport feedback from the PET | **Not documented**: the manual says clock is "RX only", and no transport output is described | A sent Start stays INFERRED (amber). Only the PET's own CC58 makes PLAY CONFIRMED. In Start/Stop mode the app never sends CC58, so any CC58 that arrives is the PET's own. Whether a received Start makes the PET transmit CC58 is **untested**. |
+| LINE L / LINE R / L+R | Release notes: no MIDI named. **The 1.72 CC map is byte-identical to 1.63** (41 entries; 1.72 table at file offset 0xB2EE0). No CC 6/98/99, so no NRPN. | Hardware only. The `CHANNEL:` string follows `INPUT:` (INPUT SOURCE menu) in the image, so that is probably where it lives (inferred, not documented). |
+| BPM / LFO-division display | Not in the release notes or the manual | Not implemented. |
+
+The manual's LFO section also says: "MIDI STOP and further MIDI PLAY message will restart the LFO
+cycle when it is synced to the external MIDI clock". So with Start/Stop selected, PLAY and STOP
+also restart a clock-synced LFO.
+
+**CC58 / CC59 are now in the official chart**: "58 PLAY ENABLE 0…63=OFF, 64…127=ON", "59 BYPASS
+ENABLE 0…63=OFF, 64…127=ON" (and "69 RECORD ENABLE", the same). They are `.manualChart` and no longer
+opt-in. The CC map tables below still describe fw 1.63, which 1.72 matches.
 
 ## CC map (fw 1.63, table at 0xC00AEBF8, 41 entries)
 
@@ -41,8 +71,8 @@ Handled: 1, 7, 11, 39–47, 49, 50, 58, 59, 69–73, 75–87, 91–97. Any other
 | 87 | Buffer overdub | menu | fw v1.56+. 0…127 → 0…100 %. |
 | 95 | Reverb type | menu | enum, see below |
 | 96 | Envelope → filter | menu | fw stores −100 + 200·v/127 (bipolar). The manual says 0…100 %. |
-| 58 | PLAY | PLAY | Not in the manual. > 63 = on. Opt-in in the app. |
-| 59 | BYPASS | BYPASS | Not in the manual. > 63 sets the bypass flag, polarity untested. Opt-in. |
+| 58 | PLAY | PLAY | Manual chart: PLAY ENABLE, 0…63 = OFF, 64…127 = ON. Sent by PLAY in the CC58 method. |
+| 59 | BYPASS | BYPASS | Manual chart: BYPASS ENABLE, 0…63 = OFF, 64…127 = ON. |
 | 97 | Radio frequency | menu | 76 + 32·v/127 MHz. Not in the manual. Opt-in. |
 | 120 / 123 | All Sound Off / All Notes Off | — | Shuts off voices. |
 
@@ -88,7 +118,7 @@ never claims to know the device's full state.
 
 | Key | Kind | MIDI out (app) | Device transmits | Can the app confirm it? |
 |---|---|---|---|---|
-| PLAY | hardware state (level CC, > 63 = on) | CC58 + Continue / note 60 / Stop | CC58 0 / 127 on physical presses (capture 19:17) and on preset load | Yes, after a press on the device; never after an app send |
+| PLAY | hardware state (level CC, > 63 = on) | Setup › PLAY sends: CC58 + note 60 (default) **or** Start / Stop (fw 1.72+), never both; never Continue | CC58 0 / 127 on physical presses (capture 19:17) and on preset load | Yes, after a press on the device; never after an app send |
 | RECORD | hardware state (level CC) | CC69 | CC69 127 / 0 on preset load; physical press not yet captured | Only via preset load until a press is captured |
 | BYPASS | hardware state (level CC) | CC59 | CC59 0 / 127 on physical presses (capture 19:18) | Yes, after a press on the device |
 | SHIFT | editor-only latch / keyboard Shift | none | nothing | No: the device SHIFT LED is never driven |

@@ -102,11 +102,13 @@ struct PanelView: View {
 
     /// Keycap for a level-CC key (RECORD, BYPASS, PLAY). LED: green = confirmed ON, grey = confirmed
     /// OFF, amber = sent / aligned but unconfirmed, dark "?" = unknown. Right-click to align or send.
-    private func levelKey(_ key: PanelKey, title: String, cc: Int, cap: KeycapStyle = .white,
+    /// `wire` names what the key sends (e.g. "CC69"); the trailing mark is the key's STATE
+    /// (✓ confirmed, ? unknown or unconfirmed), not doubt about the mapping.
+    private func levelKey(_ key: PanelKey, title: String, wire: String, cap: KeycapStyle = .white,
                           help: String, onPress: @escaping (Bool) -> Void) -> some View {
         let reading = controller.keyState(key)
         let color = KeyStateIndicatorStyle.color(reading.indicator)
-        return Keycap(title: title, subtitle: " CC\(cc) \(KeyStateIndicatorStyle.label(reading.indicator))", cap: cap,
+        return Keycap(title: title, subtitle: " \(wire) \(KeyStateIndicatorStyle.label(reading.indicator))", cap: cap,
                       ledColor: color ?? .clear, lit: color != nil,
                       help: "\(help)\n\(KeyStateIndicatorStyle.explanation(reading))\nRight-click: align with the hardware or send ON / OFF.",
                       onPress: onPress)
@@ -136,12 +138,12 @@ struct PanelView: View {
     private var controlsArea: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 14) {
-                levelKey(.record, title: "RECORD", cc: 69, cap: .record,
-                         help: "CC69 Record Enable (> 63 = on).") { pressed in
+                levelKey(.record, title: "RECORD", wire: "CC69", cap: .record,
+                         help: "CC69 RECORD ENABLE (manual chart: 0…63 = OFF, 64…127 = ON).") { pressed in
                     if pressed { controller.toggleRecord() }
                 }
-                levelKey(.bypass, title: "BYPASS", cc: 59,
-                         help: "CC59 Bypass. In the fw 1.63 CC map; not in the manual. > 63 = on.") { pressed in
+                levelKey(.bypass, title: "BYPASS", wire: "CC59",
+                         help: "CC59 BYPASS ENABLE (manual chart: 0…63 = OFF, 64…127 = ON).") { pressed in
                     if pressed { controller.toggleBypass() }
                 }
                 resyncButton
@@ -159,8 +161,10 @@ struct PanelView: View {
                     if pressed { controller.shiftLatched.toggle() }
                 }
                 CardSlotView()
-                levelKey(.play, title: "PLAY", cc: 58,
-                         help: "PLAY via CC58 (fw-verified) plus note 60. Latch: \(controller.playLatch ? "on" : "off") — set in Setup.") { pressed in
+                levelKey(.play, title: "PLAY", wire: controller.settings.playbackMethod.wireLabel,
+                         help: "PLAY sends \(controller.settings.playbackMethod.title). "
+                             + controller.settings.playbackMethod.setupHint
+                             + " Latch: \(controller.playLatch ? "on" : "off"). Both are set in Setup.") { pressed in
                     controller.play(pressed: pressed)
                 }
             }

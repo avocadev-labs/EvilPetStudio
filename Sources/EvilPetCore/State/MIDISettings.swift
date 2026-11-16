@@ -17,15 +17,19 @@ public struct MIDISettings: Codable, Equatable, Sendable {
     public var echoWindowMilliseconds: Double = 300
     /// Talk to the in-process virtual device instead of CoreMIDI.
     public var useVirtualDevice = false
-    /// Allow sending CC58/59/97, which release notes only call "reserved".
+    /// Allow sending CC97, which is outside the manual chart. (Before the chart listed CC58/59 this
+    /// also gated them; the stored key name is kept so saved preferences still decode.)
     public var enableReservedCCs = false
     /// Reconnect saved ports automatically when they reappear.
     public var autoReconnect = true
     /// PLAY key mode: true = tap on / tap off, false = plays while held. Saved so a relaunch or
     /// rebuild never silently switches PLAY back to momentary.
     public var playLatch = false
-    /// Velocity for the PLAY key's note 60.
+    /// Velocity for the PLAY key's note 60 (CC58 method only).
     public var playVelocity: Int = 100
+    /// What PLAY / STOP send. CC58 stays the default so a PET without fw 1.72 + RX TRANSPORT ON,
+    /// or settings saved by an older version, keeps working unchanged.
+    public var playbackMethod: PlaybackMethod = .playEnableCC
     /// The MIDI message learned from the hardware as its PLAY/playback indicator.
     /// Nil until the user runs a "Learn PLAY" pass; never assumed.
     public var learnedPlay: PlayTrigger?
@@ -42,7 +46,7 @@ public struct MIDISettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case inputID, inputName, outputID, outputName, channel, receiveAnyChannel
         case throttleMilliseconds, echoWindowMilliseconds, useVirtualDevice
-        case enableReservedCCs, autoReconnect, playLatch, playVelocity, learnedPlay, preventSleepWhilePlaying
+        case enableReservedCCs, autoReconnect, playLatch, playVelocity, playbackMethod, learnedPlay, preventSleepWhilePlaying
         case sendMidiClock, clockBPM
     }
 
@@ -64,6 +68,8 @@ public struct MIDISettings: Codable, Equatable, Sendable {
         autoReconnect = try c.decodeIfPresent(Bool.self, forKey: .autoReconnect) ?? d.autoReconnect
         playLatch = try c.decodeIfPresent(Bool.self, forKey: .playLatch) ?? d.playLatch
         playVelocity = try c.decodeIfPresent(Int.self, forKey: .playVelocity) ?? d.playVelocity
+        // An unknown stored method (a newer build's case) falls back too, instead of failing the decode.
+        playbackMethod = (try? c.decodeIfPresent(PlaybackMethod.self, forKey: .playbackMethod)) ?? d.playbackMethod
         learnedPlay = try c.decodeIfPresent(PlayTrigger.self, forKey: .learnedPlay)
         preventSleepWhilePlaying = try c.decodeIfPresent(Bool.self, forKey: .preventSleepWhilePlaying) ?? d.preventSleepWhilePlaying
         sendMidiClock = try c.decodeIfPresent(Bool.self, forKey: .sendMidiClock) ?? d.sendMidiClock

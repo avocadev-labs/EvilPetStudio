@@ -199,13 +199,10 @@ public final class StudioController: ObservableObject {
     public func value(_ id: ParameterID) -> UInt8 { state.value(id) }
     public func origin(_ id: ParameterID) -> ValueOrigin { state.origin(id) }
 
-    /// Whether the app may transmit this parameter. CC58/59/97 are not in the manual and change
-    /// play/bypass/radio state, so they stay opt-in until confirmed on hardware.
+    /// Whether the app may transmit this parameter. CCs in the undocumented group (CC97) stay
+    /// opt-in until confirmed on hardware.
     public func isSendable(_ id: ParameterID) -> Bool {
-        // PLAY (CC58) and BYPASS (CC59) are confirmed in the fw 1.63 CC map and verified against
-        // the hardware, so they send without the reserved-CC opt-in. Other undocumented CCs stay gated.
-        if id == .playEnable || id == .bypassEnable { return true }
-        return ParameterRegistry.definition(id).group != .undocumented || settings.enableReservedCCs
+        ParameterRegistry.definition(id).group != .undocumented || settings.enableReservedCCs
     }
 
     // MARK: - Favorites

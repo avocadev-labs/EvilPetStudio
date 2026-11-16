@@ -23,7 +23,7 @@ struct ParameterControl: View {
                 Text("CC\(definition.cc)").font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
                 if !definition.provenance.isManualDocumented {
                     Image(systemName: "exclamationmark.triangle").font(.system(size: 9)).foregroundStyle(.orange)
-                        .help("Not in the manual chart: handled by fw 1.63 code, not yet confirmed on hardware.")
+                        .help("Not in the manual chart: handled by the firmware's CC map (1.63 and 1.72), not yet confirmed on hardware.")
                 }
                 Spacer(minLength: 4)
                 Text(ValueCodec.display(value, for: definition))
@@ -124,7 +124,7 @@ struct SurfacePage: View {
                     SectionCard(title: section.title) {
                         ForEach(section.rows) { SurfaceRowView(row: $0) }
                         if section.title.hasPrefix("Undocumented"), !controller.settings.enableReservedCCs {
-                            Toggle("Enable undocumented CCs (58 / 59 / 97)", isOn: $controller.settings.enableReservedCCs)
+                            Toggle("Enable undocumented CC97", isOn: $controller.settings.enableReservedCCs)
                                 .font(.caption)
                         }
                     }

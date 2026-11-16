@@ -167,10 +167,13 @@ public enum ParameterRegistry {
     ]
 
     private static let undocumented: [ParameterDefinition] = [
-        param(.playEnable, "Play (CC58)", cc: 58, .undocumented, .toggle, provenance: .firmwareCode(version: "1.63"),
-              note: "Not in the manual. fw code turns PLAY on when value > 63. The PLAY key uses note 60 instead."),
-        param(.bypassEnable, "Bypass (CC59)", cc: 59, .undocumented, .toggle, provenance: .firmwareCode(version: "1.63"),
-              note: "Not in the manual. fw code sets the global bypass flag when value > 63; which state that is needs a hardware test."),
+        // CC58 / CC59 are in the official manual chart (PLAY ENABLE / BYPASS ENABLE, 0…63 = OFF,
+        // 64…127 = ON) and unchanged in the fw 1.72 CC map. Kept here, in this order, so the
+        // plug-in registry generator's row order stays stable.
+        param(.playEnable, "Play (CC58)", cc: 58, .additional, .toggle,
+              note: "Manual chart: PLAY ENABLE, 0…63 = OFF, 64…127 = ON. The PLAY key sends it unless Setup selects MIDI Start/Stop (fw 1.72+)."),
+        param(.bypassEnable, "Bypass (CC59)", cc: 59, .additional, .toggle,
+              note: "Manual chart: BYPASS ENABLE, 0…63 = OFF, 64…127 = ON."),
         param(.radioTune, "Radio Tune (CC97)", cc: 97, .undocumented, provenance: .firmwareCode(version: "1.63"),
               note: "fw code: 76 + 32·v/127 MHz. Heard live only when INPUT SOURCE = RADIO."),
     ]

@@ -1,7 +1,7 @@
 # EVIL PET Studio — project notes
 
 Native macOS MIDI controller for the Endorphin.es EVIL PET. See README.md for features and
-structure, and docs/MIDI_IMPLEMENTATION.md for the verified MIDI facts (manual + fw 1.63 code).
+structure, and docs/MIDI_IMPLEMENTATION.md for the verified MIDI facts (manual + fw 1.63 code + fw 1.72 notes). PLAY sends exactly one method (Setup › PLAY sends: CC58 + note 60, or MIDI Start/Stop for fw 1.72 with RX TRANSPORT ON); never Continue.
 
 ## Commands (quiet variants)
 

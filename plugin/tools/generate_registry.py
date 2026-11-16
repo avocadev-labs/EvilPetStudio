@@ -1,7 +1,8 @@
 """Regenerates plugin/Source/Registry/Registry.h from the Swift ParameterRegistry.
 
 The Swift registry is the single source of truth for CC numbers (see CLAUDE.md). Firmware-only
-CCs (58/59/87/97) are skipped: the plug-in exposes only manual-documented parameters.
+CCs (87/97) are skipped: the plug-in exposes only manual-documented parameters. PLAY / BYPASS
+(CC58/59) are skipped too: the plug-in drives them as panel keys through the app, not as parameters.
 Usage: python3 plugin/tools/generate_registry.py
 """
 import pathlib
@@ -11,13 +12,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "Sources/EvilPetCore/Parameters/ParameterRegistry.swift"
 TARGET = ROOT / "plugin/Source/Registry/Registry.h"
 EXPECTED_COUNT = 39
+PANEL_KEYS = {"playEnable", "bypassEnable"}
 
 
 def parse(src):
     rows = []
     for match in re.finditer(r'param\(\.(\w+), "([^"]+)", cc: (\d+),(.*?)(?=\n\s*param\(|\n\s*\])', src, re.S):
         ident, name, cc, body = match.groups()
-        if "firmwareCode" in body:
+        if "firmwareCode" in body or ident in PANEL_KEYS:
             continue
         explicit = re.search(r"default: (\d+)", body)
         bands = re.search(r"\.discrete\((\w+)\)", body)

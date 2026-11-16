@@ -31,8 +31,17 @@ struct ParameterRegistryTests {
         #expect(ParameterRegistry.definition(forCC: UInt8(cc))?.id == id)
     }
 
+    @Test func panelKeyCCsAreInTheManualChart() {
+        // Official manual chart: 58 PLAY ENABLE, 59 BYPASS ENABLE, 69 RECORD ENABLE, 0…63 = OFF, 64…127 = ON.
+        for (id, cc) in [(ParameterID.playEnable, 58), (.bypassEnable, 59), (.recordEnable, 69)] {
+            let definition = ParameterRegistry.definition(id)
+            #expect(Int(definition.cc) == cc && definition.provenance == .manualChart && definition.isToggle)
+            #expect(definition.group != .undocumented)
+        }
+    }
+
     @Test func firmwareOnlyCCsAreMarked() {
-        for (id, cc) in [(ParameterID.playEnable, 58), (.bypassEnable, 59), (.overdub, 87), (.radioTune, 97)] {
+        for (id, cc) in [(ParameterID.overdub, 87), (.radioTune, 97)] {
             let definition = ParameterRegistry.definition(id)
             #expect(Int(definition.cc) == cc)
             #expect(definition.provenance == .firmwareCode(version: "1.63"))
