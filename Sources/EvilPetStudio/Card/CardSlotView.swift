@@ -29,10 +29,21 @@ struct CardSlotView: View {
         .frame(width: 92)
         .contentShape(Rectangle())
         .onTapGesture { showDetails = true }
+        // A firmware update dropped on the slot goes straight to the card root; the popover shows the result.
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            CardFileList.loadURLs(providers) { urls in
+                let firmware = urls.filter { FirmwareImage.isFirmwareName($0.lastPathComponent) }
+                guard !firmware.isEmpty else { return }
+                CardBrowserModel.shared.installFirmware(firmware)
+                showDetails = true
+            }
+            return true
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { showDetails = true }
-        .help(monitor.card.map { "\(CardSettingsView.summary($0, monitor: monitor)). Click to browse samples and presets." }
+        .help(monitor.card.map { "\(CardSettingsView.summary($0, monitor: monitor)). Click to browse samples and presets. "
+                + "Drop an evilpet*.fw update here to put it on the card." }
               ?? "No EVIL PET card. Name an SD card EVILPET (or Evil Pet), or click to choose a volume.")
         .popover(isPresented: $showDetails) {
             CardBrowserView(expanded: false) {

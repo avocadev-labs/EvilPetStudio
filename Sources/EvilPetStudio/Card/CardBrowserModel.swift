@@ -210,7 +210,10 @@ final class CardBrowserModel: ObservableObject {
     /// unique; nothing on the card is replaced. With "Convert" on, files that are not already 48 kHz
     /// 24-bit mono are written converted; the originals on the Mac are never changed.
     func importFiles(_ sources: [URL], into destination: String? = nil) {
-        guard let root, let folderURL = url(destination ?? folder) else { return }
+        let firmware = sources.filter { FirmwareImage.isFirmwareName($0.lastPathComponent) }
+        if !firmware.isEmpty { installFirmware(firmware) }
+        let sources = sources.filter { !FirmwareImage.isFirmwareName($0.lastPathComponent) }
+        guard !sources.isEmpty, let root, let folderURL = url(destination ?? folder) else { return }
         let target = destination ?? folder
         let existing = index.children(of: target).map(\.name)
         let convert = convertOnImport
@@ -263,6 +266,42 @@ final class CardBrowserModel: ObservableObject {
         var text = copied.isEmpty ? "Nothing copied." : "Copied \(copied.count) to the card (\(copied.prefix(3).joined(separator: ", "))\(copied.count > 3 ? "…" : "")). The PET can load it with LOAD WAV once the card is back in the PET."
         if !skipped.isEmpty { text += " Skipped: " + skipped.joined(separator: "; ") }
         return Status(text: text, tone: skipped.isEmpty ? .success : copied.isEmpty ? .failure : .warning)
+    }
+
+    // MARK: Firmware
+
+    /// Puts a dropped `evilpet*.fw` in the card root, wherever it was dropped, after the same header
+    /// checks the PET makes; older update files go to OLD FIRMWARE so the PET sees only this one.
+    func installFirmware(_ sources: [URL]) {
+        guard let root else { status = Status(text: "Insert the EVIL PET card first.", tone: .failure); return }
+        guard sources.count == 1, let source = sources.first else {
+            status = Status(text: "Drop one firmware file at a time: the PET can only take one update.", tone: .failure); return
+        }
+        busy = "Checking \(source.lastPathComponent)…"
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try FirmwareInstaller.install(source, onCard: root) }
+            }.value
+            busy = nil
+            switch result {
+            case .success(let outcome): status = Self.firmwareStatus(outcome)
+            case .failure(let error):
+                status = Status(text: "\(source.lastPathComponent) not copied: \(error.localizedDescription)", tone: .failure)
+            }
+            if root == self.root { rescan() }
+        }
+    }
+
+    private static func firmwareStatus(_ outcome: FirmwareInstaller.Outcome) -> Status {
+        if outcome.alreadyOnCard {
+            return Status(text: "Firmware \(outcome.version) (\(outcome.installed)) is already on the card. Nothing changed.", tone: .success)
+        }
+        var text = "Firmware \(outcome.version) checked and copied to the card root as \(outcome.installed)."
+        if !outcome.archived.isEmpty {
+            text += " Moved \(outcome.archived.joined(separator: ", ")) to \(FirmwareInstaller.archiveFolder)."
+        }
+        text += " Put the card in the PET and follow the update steps in the release notes."
+        return Status(text: text, tone: .success)
     }
 
     // MARK: Organize
