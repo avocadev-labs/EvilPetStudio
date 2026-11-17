@@ -130,6 +130,7 @@ extension StudioController {
         let stop = method.messages(on: false, channel: channel, velocity: 0, releaseHeldNote: false)
         let noteRelease: [MIDIMessage] = method.usesPlayNote ? [] : [.noteOff(channel: channel, note: Self.playNote, velocity: 0)]
         playHeld = false
+        heldNotes.removeAll()  // All Notes Off below covers them
         state.applyLocal(.playEnable, 0)
         keyStates.request(.playEnable, false)
         engine.sendNow(stop + noteRelease + [

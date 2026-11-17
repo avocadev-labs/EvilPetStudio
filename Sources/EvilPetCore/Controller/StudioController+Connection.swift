@@ -117,6 +117,7 @@ extension StudioController {
     }
 
     private func connect(output endpoint: MIDIEndpointInfo, persist: Bool) {
+        releaseAllNotes()  // on the old output, so no note hangs there
         do {
             try activeTransport?.selectOutput(endpoint.uniqueID)
             if persist, !settings.useVirtualDevice { (settings.outputID, settings.outputName) = (endpoint.uniqueID, endpoint.name) }

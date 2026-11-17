@@ -120,6 +120,7 @@ struct SurfacePage: View {
         let spacing: CGFloat = compact ? 8 : 14
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 440), spacing: spacing, alignment: .top)], alignment: .leading, spacing: spacing) {
+                SectionCard(title: "Keyboard") { NoteKeyboardView() }
                 ForEach(SurfaceLayout.sections) { section in
                     SectionCard(title: section.title) {
                         ForEach(section.rows) { SurfaceRowView(row: $0) }

@@ -36,6 +36,8 @@ public final class StudioController: ObservableObject {
     @Published public internal(set) var transportError: String?
     /// True while the app holds note 60 (sent with PLAY). Not the play state: see `keyState(.play)`.
     @Published public internal(set) var playHeld = false
+    /// Notes the on-screen keyboard is holding down right now.
+    @Published public internal(set) var heldNotes: Set<UInt8> = []
     /// PLAY key mode, stored in `settings` so it survives relaunches.
     public var playLatch: Bool {
         get { settings.playLatch }

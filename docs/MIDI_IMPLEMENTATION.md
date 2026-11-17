@@ -121,6 +121,7 @@ never claims to know the device's full state.
 | PLAY | hardware state (level CC, > 63 = on) | Setup › PLAY sends: CC58 + note 60 (default) **or** Start / Stop (fw 1.72+), never both; never Continue | CC58 0 / 127 on physical presses (capture 19:17) and on preset load | Yes, after a press on the device; never after an app send |
 | RECORD | hardware state (level CC) | CC69 | CC69 127 / 0 on preset load; physical press not yet captured | Only via preset load until a press is captured |
 | BYPASS | hardware state (level CC) | CC59 | CC59 0 / 127 on physical presses (capture 19:18) | Yes, after a press on the device |
+| Keyboard (Control Surface) | notes 48–72 | Note on at the PLAY velocity on press, note off on release. Pitches the granular voice; does not start PLAY (hardware test 2026-10-28). Never releases the note 60 held by PLAY. | Nothing (THRU echo only) | No |
 | SHIFT | editor-only latch / keyboard Shift | none | nothing | No: the device SHIFT LED is never driven |
 | CLEAR/UP · INIT | hold = delete sample (PET only); SHIFT + hold = clear all software LFO assignments; right-click INIT | none (INIT: default CCs, sound params only) | — | n/a |
 | RANDOM · R.MOD | momentary editor action | random CCs (sound params only) | — | n/a |
