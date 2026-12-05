@@ -13,7 +13,7 @@ It controls the real hardware over MIDI and does not emulate its DSP.
   - The encoder sends Program Change.
   - LFO SELECT picks which LFO the LFO knob addresses.
   - Keys with no MIDI command are disabled and say why.
-- **Control Surface**: every MIDI parameter in sections, always visible: Grains, Saturation, Filter, ADSR, Reverb, Overtone, LFO 1–3, Performance and Undocumented.
+- **Control Surface**: every MIDI parameter in sections, always visible: Grains, Saturation, Filter, ADSR, Reverb, Overtone, LFO 1–3, Performance and Undocumented. A two-octave **Keyboard** on top sends note on / off (C2–C4, PLAY velocity) to pitch the granular voice.
   - Primary and SHIFT controls sit side by side.
   - Types are dropdowns showing their verified CC ranges.
 - **Favorites**: controls pinned with ☆, reorderable, persisted.

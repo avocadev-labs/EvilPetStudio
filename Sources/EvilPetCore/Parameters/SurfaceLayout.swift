@@ -36,8 +36,9 @@ public enum SurfaceLayout {
         SurfaceSection(title: "LFO 2", rows: [row(.lfo2Speed, .lfo2Type)]),
         SurfaceSection(title: "LFO 3", rows: [row(.lfo3Speed, .lfo3Type)]),
         SurfaceSection(title: "Performance", rows: [
-            row(.expression), row(.recordEnable), row(.sustainPedal), row(.mpeTimbre), row(.overdub),
+            row(.playEnable), row(.recordEnable), row(.bypassEnable),
+            row(.expression), row(.sustainPedal), row(.mpeTimbre), row(.overdub),
         ]),
-        SurfaceSection(title: "Undocumented (fw-verified, opt-in)", rows: [row(.playEnable), row(.bypassEnable), row(.radioTune)]),
+        SurfaceSection(title: "Undocumented (fw-verified, opt-in)", rows: [row(.radioTune)]),
     ]
 }

@@ -23,6 +23,13 @@ extension StudioController {
     }
     public var connectedOutputID: Int32? { activeTransport?.connectedOutput }
 
+    /// An output is selected and online (virtual device: selected), so a send can leave the Mac.
+    /// Says nothing about whether the PET received or acted on it.
+    public var canReachOutput: Bool {
+        guard let output = connectedOutputID else { return false }
+        return settings.useVirtualDevice || destinations.contains { $0.uniqueID == output && $0.isOnline }
+    }
+
     public var connectedInputName: String?{ name(of: activeTransport?.connectedInput, in: sources) }
     public var connectedOutputName: String? { name(of: activeTransport?.connectedOutput, in: destinations) }
 
@@ -110,6 +117,7 @@ extension StudioController {
     }
 
     private func connect(output endpoint: MIDIEndpointInfo, persist: Bool) {
+        releaseAllNotes()  // on the old output, so no note hangs there
         do {
             try activeTransport?.selectOutput(endpoint.uniqueID)
             if persist, !settings.useVirtualDevice { (settings.outputID, settings.outputName) = (endpoint.uniqueID, endpoint.name) }
