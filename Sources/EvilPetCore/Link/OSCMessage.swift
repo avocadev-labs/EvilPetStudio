@@ -79,7 +79,7 @@ public struct OSCMessage: Equatable, Sendable {
         }
 
         mutating func string() -> String? {
-            guard let end = bytes[offset...].firstIndex(of: 0) else { return nil }
+            guard offset <= bytes.count, let end = bytes[offset...].firstIndex(of: 0) else { return nil }
             let text = String(decoding: bytes[offset..<end], as: UTF8.self)
             offset = end + 1 + OSCMessage.padding(end + 1 - offset)
             return offset <= bytes.count ? text : nil
