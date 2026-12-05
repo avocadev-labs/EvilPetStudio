@@ -159,7 +159,8 @@ struct KeyStateManagerTests {
         controller.setValue(.playEnable, 127)  // Control Surface switch
         await drain(controller)
         let received = controller.virtualEvilPet.receivedMessages
-        #expect(received.contains(.continueClock) && received.contains(.noteOn(channel: 0, note: 60, velocity: 100)),
+        #expect(received.contains(.controlChange(channel: 0, controller: 58, value: 127))
+                    && received.contains(.noteOn(channel: 0, note: 60, velocity: 100)),
                 "a PLAY from anywhere sends the full, working PLAY sequence")
         #expect(controller.keyState(.play).indicator == .unconfirmed(true))
     }

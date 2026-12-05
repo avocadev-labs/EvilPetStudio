@@ -42,11 +42,14 @@ struct SetupPage: View {
             Toggle("Accept incoming CCs on any channel", isOn: $controller.settings.receiveAnyChannel)
             Toggle("Reconnect saved ports automatically", isOn: $controller.settings.autoReconnect)
             Toggle("Use virtual EVIL PET (no hardware)", isOn: $controller.settings.useVirtualDevice)
-            Toggle("Enable undocumented CCs 58 PLAY / 59 BYPASS / 97 RADIO (fw-verified, hardware-untested)",
+            Toggle("Enable undocumented CC97 RADIO (fw-verified, hardware-untested)",
                    isOn: $controller.settings.enableReservedCCs)
+            playbackSetup
             Toggle("PLAY key latches (tap on / tap off)", isOn: $controller.playLatch)
-            Stepper("PLAY velocity: \(controller.settings.playVelocity)", value: $controller.settings.playVelocity, in: 1...127)
-                .fixedSize()
+            if controller.settings.playbackMethod.usesPlayNote {
+                Stepper("PLAY velocity: \(controller.settings.playVelocity)", value: $controller.settings.playVelocity, in: 1...127)
+                    .fixedSize()
+            }
             Toggle("Send MIDI Clock (24 PPQN) — the device's LFO CLOCK can be set to MIDI",
                    isOn: $controller.settings.sendMidiClock)
             if controller.settings.sendMidiClock {
@@ -56,6 +59,20 @@ struct SetupPage: View {
                 Text(controller.clockRunning ? "Clock running (not sample-accurate)" : "Clock stopped")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// PLAY method picker. The PET reports neither its firmware version nor RX TRANSPORT, so the
+    /// user picks; the hint says what must be set on the hardware.
+    private var playbackSetup: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("PLAY sends", selection: $controller.settings.playbackMethod) {
+                ForEach(PlaybackMethod.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .fixedSize()
+            Label(controller.settings.playbackMethod.setupHint, systemImage: "info.circle")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -72,7 +89,7 @@ struct SetupPage: View {
             }
             HStack {
                 Button("Panic") { controller.panic() }
-                Text("Note 60 off, All Notes Off (CC123), All Sound Off (CC120).").font(.caption).foregroundStyle(.secondary)
+                Text("STOP (\(controller.settings.playbackMethod.wireLabel)), note 60 off, All Notes Off (CC123), All Sound Off (CC120).").font(.caption).foregroundStyle(.secondary)
             }
             if !controller.heardChannels.isEmpty {
                 HStack {
@@ -124,6 +141,7 @@ struct SetupPage: View {
         "Cable OUT plug (often labelled OUT or 'to MIDI IN') → EVIL PET MIDI IN; cable IN plug → EVIL PET MIDI OUT.",
         "EVIL PET MENU › MIDI: RECEIVE CC = ON, SEND CC = ON, MIDI MODE = MIDI.",
         "MIDI CHANNEL on the device = the app's channel (or ANY). With ANY the device transmits on channel 1.",
+        "PLAY sends = MIDI Start / Stop: firmware 1.72+ and EVIL PET MENU › MIDI › RX TRANSPORT = ON.",
         "No response at all: CoreMIDI may accept data even when nothing is plugged in; check the cable LEDs if it has any.",
         "Knob moves don't show up: SEND CC is off, or the cable's IN plug is not in the device's MIDI OUT.",
     ]

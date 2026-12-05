@@ -24,6 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     static func registerEditorOpener(_ open: @escaping () -> Void) { openEditorWindow = open }
 
+    /// A `.fw` dropped on the Dock icon or opened with the app goes to the card.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        CardBrowserWindow.installFirmware(from: urls)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let directory = PopoverSnapshot.requestedDirectory {
             PopoverSnapshot.render(to: directory, controller: controller)

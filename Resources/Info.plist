@@ -28,6 +28,41 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>EVIL PET Studio reads the selected audio input only to draw the L/R level meters on the OLED. Audio is never recorded or sent anywhere.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>EVIL PET Firmware Update</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>studio.evilpet.firmware</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>studio.evilpet.firmware</string>
+			<key>UTTypeDescription</key>
+			<string>EVIL PET Firmware Update</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>fw</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

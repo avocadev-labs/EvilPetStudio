@@ -43,6 +43,10 @@ public enum DeviceSettings {
 
         // --- Hardware only (no documented MIDI) ---
         DeviceSetting(id: "inputSource", title: "Input Source", control: .hardwareOnly(note: "MIC / LINE / RADIO — menu only, no MIDI.")),
+        DeviceSetting(id: "lineChannel", title: "Line Input Channel",
+                      control: .hardwareOnly(note: "LINE L / LINE R / L+R (fw 1.72+) — PET menu only, no MIDI. Look in INPUT SOURCE.")),
+        DeviceSetting(id: "rxTransport", title: "RX Transport",
+                      control: .hardwareOnly(note: "MIDI › RX TRANSPORT (fw 1.72+) — ON lets MIDI Start/Stop drive PLAY. Menu only.")),
         DeviceSetting(id: "inputGain", title: "Input Gain", control: .hardwareOnly(note: "−20…+20 dB — menu or SHIFT+encoder.")),
         DeviceSetting(id: "bypassMode", title: "Bypass Mode", control: .hardwareOnly(note: "TRUE / BUFFERED / TRAILS — menu only.")),
         DeviceSetting(id: "grainMode", title: "Grain Mode", control: .hardwareOnly(note: "DUAL / CONST / RANDOM / MIDI — menu only.")),

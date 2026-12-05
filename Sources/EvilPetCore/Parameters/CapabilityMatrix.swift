@@ -53,6 +53,8 @@ public enum CapabilityMatrix {
         row("MIDI", "Pitch-bend range (MIDI / MPE)", .hardware, "Device menu. Pitch bend itself is sent over MIDI."),
         row("MIDI", "Pressure / velocity / timbre destinations", .hardware, "Device menu. Sending pressure, velocity and CC74 is MIDI."),
         row("MIDI", "MIDI clock input", .software, "Device receives clock (RX only); the app can be the clock source."),
+        row("MIDI", "RX TRANSPORT on/off (fw 1.72+)", .hardware,
+            "Device menu MIDI › RX TRANSPORT. Must be ON for MIDI Start/Stop to control playback (fw 1.72 release notes)."),
     ]
 
     private static let effects: [Capability] = [
@@ -72,6 +74,8 @@ public enum CapabilityMatrix {
 
     private static let input: [Capability] = [
         row("Input", "Input source (MIC / LINE / RADIO)", .hardware, "Menu only."),
+        row("Input", "Line input channel (LINE L / LINE R / L+R, fw 1.72+)", .hardware,
+            "Device menu only: the release notes name no MIDI for it, and the fw 1.72 CC map is unchanged from 1.63."),
         row("Input", "Input source / radio frequency per preset", .hardware, "Menu only."),
         row("Input", "Radio frequency", .midi, "CC97 (fw-verified, not in the manual; opt-in in Setup)."),
         row("Input", "Input gain (−20…+20 dB)", .hardware, "Menu or SHIFT+encoder."),
@@ -92,7 +96,7 @@ public enum CapabilityMatrix {
         row("Settings", "RECORD key latched / momentary", .software, "Device setting is menu-only; the app sends CC69 on/off as a latch."),
         row("Settings", "Autostart (OFF / PLAY / REC / PLAY+REC)", .hardware, "Menu only."),
         row("Settings", "Bypass mode (TRUE / BUFFERED / TRAILS)", .hardware, "Menu or SHIFT+BYPASS."),
-        row("Settings", "Bypass on/off", .midi, "CC59 (fw-verified in the CC map, not in the manual; polarity >63 = on, needs a hardware test)."),
+        row("Settings", "Bypass on/off", .midi, "CC59 BYPASS ENABLE (manual chart: 0…63 = OFF, 64…127 = ON)."),
         row("Settings", "Anti-aliasing", .hardware, "Menu only."),
         row("Settings", "Display (screensaver, timeout, contrast…)", .hardware, "Menu only."),
         row("Settings", "Expression pedal morph setup", .hardware, "SHIFT+LFO ASSIGN menu. Driving the morph is CC1."),
@@ -111,8 +115,12 @@ public enum CapabilityMatrix {
 
     private static let performance: [Capability] = [
         row("Performance", "PLAY voice", .midi, "MIDI note 60 = PLAY key; other notes pitch the grains, up to 8 voices."),
-        row("Performance", "PLAY latch state", .midi, "CC58 (fw-verified in the CC map, not in the manual). The app's PLAY sends it."),
-        row("Performance", "RECORD on/off", .midi, "CC69."),
+        row("Performance", "PLAY latch state", .midi,
+            "CC58 PLAY ENABLE (manual chart: 0…63 = OFF, 64…127 = ON). The app's PLAY sends it in the CC58 method."),
+        row("Performance", "PLAY / STOP by MIDI Start / Stop (fw 1.72+)", .midi,
+            "0xFA / 0xFC with MIDI › RX TRANSPORT = ON (fw 1.72 release notes). Continue (0xFB) is not documented. "
+                + "Setup › PLAY sends selects this or CC58, never both."),
+        row("Performance", "RECORD on/off", .midi, "CC69 RECORD ENABLE (manual chart: 0…63 = OFF, 64…127 = ON)."),
         row("Performance", "Record arm (SHIFT+RECORD)", .hardware, "No MIDI equivalent."),
         row("Performance", "Expression morph", .midi, "CC1."),
         row("Performance", "Sustain pedal", .midi, "CC64."),

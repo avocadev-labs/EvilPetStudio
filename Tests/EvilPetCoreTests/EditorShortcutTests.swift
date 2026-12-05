@@ -1,7 +1,7 @@
 @testable import EvilPetCore
 import Testing
 
-/// Q W E T Y select tabs and R is RESYNC; modifiers other than Shift and text editing never trigger them.
+/// Q W E T Y select tabs, R is RESYNC and SPACE is PLAY; modifiers other than Shift and text editing never trigger them.
 struct EditorShortcutTests {
     private func action(_ keyCode: UInt16, command: Bool = false, option: Bool = false, control: Bool = false,
                         typing: Bool = false) -> EditorShortcut? {
@@ -14,9 +14,14 @@ struct EditorShortcutTests {
         #expect(EditorShortcut.tabLetters == ["Q", "W", "E", nil, "T", "Y"])
     }
 
+    @Test func spaceIsPlay() {
+        #expect(action(49) == .play)
+        #expect(action(49, command: true) == nil)
+        #expect(action(49, typing: true) == nil, "SPACE types a space while editing")
+    }
+
     @Test func otherKeysAreIgnored() {
         #expect(action(0) == nil)   // A
-        #expect(action(49) == nil)  // Space
         #expect(action(36) == nil)  // Return
     }
 

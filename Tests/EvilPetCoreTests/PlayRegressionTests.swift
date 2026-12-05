@@ -54,8 +54,8 @@ struct PlayRegressionTests {
         controller.engine.waitUntilIdle()
         let received = controller.virtualEvilPet.receivedMessages
         #expect(cc58Values(received) == [127, 0])
-        #expect(count(received, .continueClock) == 1, "Continue is sent once per PLAY, never repeated")
-        #expect(count(received, .stop) == 1)
+        #expect(count(received, .continueClock) == 0, "Continue is undocumented and never sent")
+        #expect(count(received, .stop) == 0, "the CC58 method never adds a realtime Stop")
         #expect(!controller.playHeld)
     }
 
@@ -70,12 +70,10 @@ struct PlayRegressionTests {
         controller.engine.waitUntilIdle()
         let received = controller.virtualEvilPet.receivedMessages
         #expect(received == [
-            .continueClock,
             .controlChange(channel: 0, controller: 58, value: 127),
             .noteOn(channel: 0, note: 60, velocity: 100),
             .noteOff(channel: 0, note: 60, velocity: 0),
             .controlChange(channel: 0, controller: 58, value: 0),
-            .stop,
         ])
     }
 
@@ -89,5 +87,19 @@ struct PlayRegressionTests {
         controller.play(pressed: true)
         controller.engine.waitUntilIdle()
         #expect(cc58Values(controller.virtualEvilPet.receivedMessages) == [127])
+    }
+
+    @Test func spaceTogglesPlayInMomentaryMode() {
+        let (controller, _, defaults, suite) = makeController()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        controller.engine.waitUntilIdle()
+        controller.togglePlay()  // SPACE 1: PLAY, held without a key-up
+        controller.engine.waitUntilIdle()
+        #expect(cc58Values(controller.virtualEvilPet.receivedMessages) == [127])
+        #expect(controller.playHeld)
+        controller.togglePlay()  // SPACE 2: STOP
+        controller.engine.waitUntilIdle()
+        #expect(cc58Values(controller.virtualEvilPet.receivedMessages) == [127, 0])
+        #expect(!controller.playHeld)
     }
 }

@@ -36,6 +36,11 @@ struct RootView: View {
         // The popover keeps its fixed size; only the editor window follows the tab.
         .background { if !compact { WindowSizeFitter(request: sizeRequest) } }
         .overlay(alignment: .bottom) { noticeView }
+        // A firmware update dropped anywhere in the editor goes to the card (the slot is a small target).
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            CardFileList.loadURLs(providers) { CardBrowserWindow.installFirmware(from: $0) }
+            return true
+        }
         .onChange(of: controller.presence.state) { old, new in
             if new == .disconnected, old != .disconnected { show("MIDI adapter disconnected — it reconnects automatically when plugged back in.") }
         }
@@ -92,7 +97,7 @@ extension RootView {
 /// SHIFT layer momentarily (OR-ed with the on-screen SHIFT latch).
 struct WindowActivationMonitor: NSViewRepresentable {
     let controller: StudioController
-    /// Q W E T Y selects a top tab (see `EditorShortcut`); R is RESYNC.
+    /// Q W E T Y selects a top tab (see `EditorShortcut`); R is RESYNC; SPACE toggles PLAY.
     let selectTab: (Int) -> Void
 
     func makeNSView(context: Context) -> NSView {
@@ -124,7 +129,7 @@ struct WindowActivationMonitor: NSViewRepresentable {
             if let window = event.window, !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
             return event
         }
-        // Q W E T Y switch tabs and R resyncs, only for keys aimed at this editor window (not the settings
+        // Q W E T Y switch tabs, R resyncs and SPACE toggles PLAY, only for keys aimed at this editor window (not the settings
         // sheet, the menu-bar popup or an open menu), never while typing or with ⌘ / ⌥ / ⌃.
         context.coordinator.keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view] event in
             guard let window = view?.window, event.window === window, window.attachedSheet == nil else { return event }
@@ -139,6 +144,7 @@ struct WindowActivationMonitor: NSViewRepresentable {
                     switch shortcut {
                     case .tab(let index): selectTab(index)
                     case .resync: controller.resyncKeyStates()
+                    case .play: controller.togglePlay()
                     }
                 }
             }
