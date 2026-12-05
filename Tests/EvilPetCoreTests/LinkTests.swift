@@ -25,6 +25,12 @@ struct LinkTests {
         #expect(OSCMessage(data: OSCMessage("/x").encoded.dropLast(4) + Data(",d\0\0".utf8)) == nil)
     }
 
+    @Test func unpaddedBlobFollowedByAnotherArgumentIsRejectedNotACrash() {
+        // "/a" ",bs", blob of 1 byte with its padding cut off: the next read starts past the end.
+        let datagram = Data("/a\0\0,bs\0".utf8) + Data([0, 0, 0, 1, 7])
+        #expect(OSCMessage(data: datagram) == nil)
+    }
+
     @Test func requestsAreValidated() {
         let set = LinkRequest(OSCMessage("/evp/set", [.int(port), .string("pitch"), .int(100)]))
         #expect(set == LinkRequest(OSCMessage("/evp/set", [.int(port), .string("pitch"), .int(100)])))
