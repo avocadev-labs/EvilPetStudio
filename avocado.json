@@ -1,0 +1,39 @@
+{
+  "architectures": [
+    "arm64"
+  ],
+  "bundleIdentifier": "studio.evilpet.app",
+  "components": [
+    {
+      "destination": "/Applications",
+      "kind": "app",
+      "path": "EVIL PET Studio.app"
+    },
+    {
+      "destination": "~/Library/Audio/Plug-Ins/VST3",
+      "kind": "vst3",
+      "path": "Evil Pet Studio.vst3"
+    }
+  ],
+  "icon": "Resources/AppIcon.icns",
+  "id": "evil-pet-studio",
+  "name": "EVIL PET Studio",
+  "platforms": [
+    "macOS"
+  ],
+  "repository": "dorefraim-dev/EvilPetStudio",
+  "summary": "EVIL PET editor, card sync and VST3 remote panel.",
+  "tags": [
+    "AUDIO FX",
+    "MIDI",
+    "HARDWARE COMPANION"
+  ],
+  "type": "application",
+  "build": {
+    "command": "./build.sh && cmake -S plugin -B build/plugin-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DEVILPET_INSTALL_PLUGIN=OFF && cmake --build build/plugin-release --target EvilPetStudio_VST3",
+    "products": [
+      "build/EVIL PET Studio.app",
+      "build/plugin-release/EvilPetStudio_artefacts/Release/VST3/Evil Pet Studio.vst3"
+    ]
+  }
+}
