@@ -21,7 +21,7 @@
   "platforms": [
     "macOS"
   ],
-  "repository": "dorefraim-dev/EvilPetStudio",
+  "repository": "avocadev-labs/EvilPetStudio",
   "summary": "EVIL PET editor, card sync and VST3 remote panel.",
   "tags": [
     "AUDIO FX",
